@@ -58,8 +58,8 @@ COPY . .
 RUN dotnet publish MarketerSysytem.Web/MarketerSysytem.Web.csproj \
     -c Release -o /app/publish --no-restore /p:UseAppHost=false
 
-# Phase 3 — minimal runtime
-FROM mcr.microsoft.com/dotnet/aspnet:10.0-noble-chiseled AS final
+# Phase 3 — minimal runtime (-extra = chiseled + ICU/tzdata; see rationale below)
+FROM mcr.microsoft.com/dotnet/aspnet:10.0-noble-chiseled-extra AS final
 WORKDIR /app
 EXPOSE 8080
 COPY --from=build /app/publish .
@@ -70,7 +70,8 @@ Key constraints and rationale:
 
 - **Build context is the repo root.** Restore needs `Directory.Build.props` + `Directory.Packages.props` (central version management) plus the project files. Only the 7 csprojs in the Web dependency graph are copied for restore; `MarketerSystem.Tests` is not part of the published graph.
 - **Restore is its own cached layer.** Source-only changes skip the NuGet restore entirely; only csproj/props edits invalidate it.
-- **Chiseled runtime** (`aspnet:10.0-noble-chiseled`): distroless-style Ubuntu, no shell, no package manager, runs as the non-root `app` user by default (no `USER` directive needed). Final image ≈ 120 MB.
+- **Chiseled runtime** (`aspnet:10.0-noble-chiseled-extra`): distroless-style Ubuntu, no shell, no package manager, runs as the non-root `app` user by default (no `USER` directive needed). Final image well under 250 MB.
+- **Why `-extra` (corrected 2026-10-08; the original spec said plain `-chiseled`):** plain chiseled images ship without ICU and tzdata and set `DOTNET_SYSTEM_GLOBALIZATION_INVARIANT=true`. `MarketerSysytem.Web.csproj` sets `<InvariantGlobalization>false</InvariantGlobalization>`, which is compiled into `runtimeconfig.json` and overrides the image's environment variable. On plain `-chiseled` the app therefore FailFasts at startup ("Couldn't find a valid ICU package installed on the system"). `-extra` adds ICU and tzdata back and keeps every other chiseled property. Flipping `InvariantGlobalization` to `true` would also work, but SqlClient's connect path can need culture data (the likely reason the project set `false`), so it would need careful testing first.
 - **`/p:UseAppHost=false`** — entrypoint is `dotnet MarketerSysytem.Web.dll`, so the native apphost executable is dead weight.
 - **Assembly name stays `MarketerSysytem.Web.dll`** — the project-name typo is load-bearing (see CLAUDE.md); do not "fix" it in the Dockerfile.
 - **Port:** the `aspnet:10.0` image family defaults to `ASPNETCORE_HTTP_PORTS=8080`; `EXPOSE 8080` documents it. HTTP only — TLS terminates at the platform edge (see Code change below).

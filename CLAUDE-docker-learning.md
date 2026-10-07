@@ -1,5 +1,9 @@
 # Docker Learning Guide — MarketerSystem (self-study edition)
 
+> ⚠️ **SUPERSEDED on 2026-10-08 by `CLAUDE-docker-learning-v2.md`.** This v1 is kept for history only.
+> Track all progress in v2. (One known mistake in v1: "touch a csproj" does not break Docker's cache,
+> because the cache compares file contents. v2 corrects it.)
+
 > Committed to the repo on purpose (learning-in-public). Rewritten 2026-07-13 as a **standalone
 > follow-along guide** — you work in your own terminal (PowerShell), no AI session needed.
 > Started: 2026-07-07. Docker Desktop 29.4.3 / Compose v5.1.3 installed and verified.
