@@ -1,6 +1,6 @@
 # MarketerSystem × Claude Code — Feature Workflow Design
 
-> Status: **DRAFT, awaiting user approval** · Date: 2026-11-05 · Branch: `DockerTester`
+> Status: **APPROVED 2026-11-05 — implemented 2026-11-05** · Date: 2026-11-05 · Branch: `DockerTester`
 > Source pattern: the Craftsmen setup copied into `docs/Mine/.claude/` and documented in
 > `docs/Mine/craftsmen-claude-workflow-knowledge-transfer.md` (+ `craftsmen-claude-feature-workflow-quick-guide.md`).
 
