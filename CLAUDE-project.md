@@ -117,7 +117,10 @@ Distributor (PK DistributorID, unique DistributorGuid, RecomendatorID → Distri
 
 ## 6. Review findings — open defects (found 2026-11-05, NOT fixed)
 
-Ranked by severity. These were verified by reading the code and model snapshot, not by running reproductions. Don't fix them without the user's go-ahead. When one gets fixed, move it to the "Fixed" list at the bottom.
+Ranked by severity. They were found by reading the code and the model snapshot. **#1, #3, #4, #5, #8 and #10 were
+also reproduced against the running API on 2026-11-05** (`http/known-defects.http`). #2 needs concurrent calls and
+isn't reproduced yet. Don't fix them without the user's go-ahead. When one gets fixed, move it to the "Fixed" list at
+the bottom and update its request in `http/known-defects.http`.
 
 1. **[High] Deletes destroy financial history.** Every FK cascades: `DELETE /api/Distributor/{id}` silently deletes that distributor's **Sells and BonusPayments**, and `DELETE /api/Product/{id}` deletes **every sale of that product**. Paid-out bonuses lose their audit trail. *Fix direction:* `OnDelete(Restrict)` on Sell/BonusPayment FKs (migration) + 409 on delete-with-history, or soft delete (`IsActive`).
 2. **[High] Concurrent payout runs double-pay.** Two overlapping `POST /api/BonusPayment` calls both read the same `UsedForPayment == false` rows, and each commits its own payments. Nothing stops this: no rowversion, no lock and no unique constraint. *Fix direction:* a `[Timestamp] RowVersion` on `Sell` (the second commit then throws `DbUpdateConcurrencyException`, mapped to 409), or an atomic `ExecuteUpdate ... WHERE UsedForPayment = 0` claim step. This is also a natural topic for Month 3 (outbox/idempotency).
@@ -128,6 +131,13 @@ Ranked by severity. These were verified by reading the code and model snapshot, 
 7. **[Low] Payload and PII exposure.** There's no paging. `GET /api/Distributor` returns every distributor with **picture byte arrays** and **passport data**, and `BonusPaymentDTO` and `SellDTO` nest a full `DistributorDTO`.
 8. **[Low] Weak filters and validation.** `GET /api/Sell?SoldDate=` matches the exact instant only (it should be a range). `PaymentParameters` doesn't check `FromDate ≤ Todate`, and the query key is spelled `Todate`. `Product.Price` has no `≥ 0` validation.
 9. **[Low] Model hygiene.** The dead `Distributor.PassportID` (§4) is exposed in `DistributorDTO`. `[ForeignKey(nameof(DistributorID))]` on `RecomendatorID` and on `Sell.DistributorID`/`ProductID` names the wrong or the same member; it works only because the convention or fluent config wins.
+10. **[Medium] Products accept invalid input** (found 2026-11-05 while writing the `.http` files). `ProductCreateDTO`
+    has no `[Required]`, `[MaxLength]` or `[Range]`, so `POST`/`PUT /api/Product` accept `{"name":"","price":-3}` → 201.
+    Negative prices would then flow into sale snapshots and payouts. *Fix direction:* add validation attributes matching
+    the entity (`[Required, MaxLength(50)]` name; `[Range(0, …)]` price). This is a contract change, so it goes through `/design`.
+
+Also observed: `POST /api/BonusPayment` **with no query parameters** binds both dates to `0001-01-01` and pays every
+unpaid sale stamped `0001-01-01` (the #3 + #8 combination, `http/known-defects.http` request 5b).
 
 ### Fixed
 _(none yet)_

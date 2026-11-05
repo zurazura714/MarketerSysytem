@@ -108,6 +108,8 @@ dotnet run --project MarketerSysytem.Web                        # auto-migrates 
 dotnet ef migrations add <Name> --project MarketerSystem.Data --startup-project MarketerSysytem.Web
 ```
 
+**HTTP request files:** `http/*.http` (Visual Studio 2022 `.http` editor; IDs filled in by hand, since 17.8 has no response chaining). Covers smoke, products, distributors and the chain, sells, the payout flow with exact amounts, and `known-defects.http` (current behavior of the `CLAUDE-project.md` §6 defects). See `http/README.md`.
+
 **Dev endpoints:** `/openapi/v1.json`, `/scalar/v1`, `/healthz`. Verified working smoke path: healthz 200, `GET /api/Distributor` returns seeded distributors with passports, filtered `GET /api/BonusPayment?MinPrice=5` 200.
 
 **.NET 10 SDK requirement.** VS 2022 before ~17.13 cannot load the .NET 10 SDK — it falls back to an older SDK and fails with NETSDK1045 ("current .NET SDK does not support targeting .NET 10.0"). **Confirmed on this machine (2026-06-12):** SDKs installed are 5.0.416 / 8.0.101 / 10.0.300; VS 2022 Community is **17.8** (too old → VS builds fail until updated via Visual Studio Installer) and a VS 2019 Enterprise also exists (irrelevant). CLI builds always work. No `global.json` in the repo.

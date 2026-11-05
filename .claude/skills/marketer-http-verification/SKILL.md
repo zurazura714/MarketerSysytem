@@ -36,34 +36,39 @@ dotnet run --project MarketerSysytem.Web      # run in the background; Developme
 
 ## 3. One durable flow file per feature
 
-`http/<feature-slug>-flow.http`, one file, runnable in Rider, VS Code REST Client or Visual Studio 2022:
+`http/<feature-slug>-flow.http`, one file. **The user runs these in Visual Studio 2022 17.8**, which supports
+`@variables` but **not** response chaining (request variables need about 17.12+). So IDs are declared at the top and
+filled in by hand. Follow the existing baseline files in `http/` (see `http/README.md`):
 
 ```http
 @baseUrl = http://localhost:5023
 
-### 0. Health
-GET {{baseUrl}}/healthz
+# Copy "distributorID" from request 1:
+@rootId = 0
 
-### 1. Create recruiter (expect 201)
-# @name root
+### 1. Create recruiter → expect 201, generationLinker null. Copy distributorID → @rootId
 POST {{baseUrl}}/api/Distributor
 Content-Type: application/json
 
 { "firstName": "Root", "lastName": "Verify", "birthDate": "1990-01-01", "gender": 1,
-  "contactInfos": [ { "contactInformationType": 2, "information": "555000111" } ],
-  "addresses": [ { "addressType": 1, "addressInfo": "Verify st 1" } ] }
+  "contactInfos": [], "addresses": [] }
 
-### 2. Create recruit under it (expect 201, generationLinker = root id)
+### 2. Recruit under it → expect 201, generationLinker "<rootId>"
 POST {{baseUrl}}/api/Distributor
 Content-Type: application/json
 
 { "firstName": "Child", "lastName": "Verify", "birthDate": "1995-01-01", "gender": 2,
-  "recomendatorID": {{root.response.body.$.distributorID}},
-  "contactInfos": [], "addresses": [] }
+  "recomendatorID": {{rootId}}, "contactInfos": [], "addresses": [] }
 ```
 
-Each request has a numbered `###` title that states the **expected** status and key body facts. Use named requests
-(`# @name x`) and `{{x.response.body.$.field}}` to chain IDs. Never put real secrets in the file.
+Rules:
+- Each request has a numbered title in the form `### N. <action> → expect <status> …`.
+- Put "Copy … → @var" instructions where IDs are produced, and `# VERIFY:` / `# DB:` lines for body and database checks.
+- Comments go on their own lines. A `#` after a variable value becomes part of the value.
+- URL-encode `+` in query-string offsets as `%2B`.
+- Never put real secrets in the file.
+
+When `/verify` itself runs the flow, it executes the same requests with `curl` and substitutes the IDs.
 
 ## 4. Scenarios (pick those that apply from the brief)
 

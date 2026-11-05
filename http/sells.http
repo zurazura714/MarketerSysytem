@@ -1,0 +1,51 @@
+# Sells: creation with the price snapshot, validation, filters
+@baseUrl = http://localhost:5023
+
+# Uses seed data: distributor 1 (Zura), product 3 (Book, 20.00).
+# Paste the "id" from request 1's response here:
+@sellId = 0
+
+### 1. Sell a Book by distributor 1 → expect 201, Location /api/Sell/{id}
+# VERIFY: productPrice = productUnitPrice = productTotalPrice = 20.00 (copied from the product at sale time),
+#         nested "distributor" and "product" are populated in this response.
+# Copy "id" → @sellId
+POST {{baseUrl}}/api/Sell
+Content-Type: application/json
+
+{
+  "distributorID": 1,
+  "productID": 3,
+  "soldDate": "2031-05-10T12:00:00+00:00"
+}
+
+### 2. Get by id → expect 200, same prices
+# NOTE: nested distributor/product are null here (FetchAsync has no Include). That's current behavior.
+GET {{baseUrl}}/api/Sell/{{sellId}}
+
+### 3. Get missing → expect 404
+GET {{baseUrl}}/api/Sell/999999
+
+### 4. Unknown product → expect 400, detail "Product 99999 not found …"
+POST {{baseUrl}}/api/Sell
+Content-Type: application/json
+
+{ "distributorID": 1, "productID": 99999, "soldDate": "2031-05-10T12:00:00+00:00" }
+
+### 5. Unknown distributor → expect 400, detail "Distributor 999999 not found …"
+POST {{baseUrl}}/api/Sell
+Content-Type: application/json
+
+{ "distributorID": 999999, "productID": 1, "soldDate": "2031-05-10T12:00:00+00:00" }
+
+### 6. Filter by distributor → expect 200, every item has distributorID 1
+GET {{baseUrl}}/api/Sell?DistributorID=1
+
+### 7. Filter by product → expect 200, every item has productID 3
+GET {{baseUrl}}/api/Sell?ProductID=3
+
+### 8. Filter by EXACT sold date → expect 200, includes the sale from request 1
+# The filter matches the exact instant only, not the day (§6 #8). The "+" must be URL-encoded as %2B.
+GET {{baseUrl}}/api/Sell?SoldDate=2031-05-10T12:00:00%2B00:00
+
+### 9. Combined filter, nothing matches → expect 200, []
+GET {{baseUrl}}/api/Sell?DistributorID=1&ProductID=99999

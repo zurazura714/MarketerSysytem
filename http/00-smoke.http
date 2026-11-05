@@ -1,0 +1,18 @@
+# Smoke checks: is the API up, and is the seed data there?
+@baseUrl = http://localhost:5023
+
+### 1. Health → expect 200, body "Healthy"
+GET {{baseUrl}}/healthz
+
+### 2. OpenAPI document (Development only) → expect 200 JSON
+# Interactive UI: open {{baseUrl}}/scalar/v1 in a browser.
+GET {{baseUrl}}/openapi/v1.json
+
+### 3. Seeded products → expect 200, includes Pen 10.00, Pencil 9.00, Book 20.00, Notepad 14.00 (ids 1–4)
+GET {{baseUrl}}/api/Product
+
+### 4. Seeded distributor 1 → expect 200, Zura Samkharadze, passport + 1 contact + 1 address, generationLinker null
+GET {{baseUrl}}/api/Distributor/1
+
+### 5. HEAD on the distributor list → expect 200, no body
+HEAD {{baseUrl}}/api/Distributor

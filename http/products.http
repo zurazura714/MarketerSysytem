@@ -1,0 +1,53 @@
+# Product catalog: CRUD
+@baseUrl = http://localhost:5023
+
+# Paste the "id" from request 2's response here:
+@productId = 0
+
+### 1. List → expect 200, array of {id, name, price}
+GET {{baseUrl}}/api/Product
+
+### 2. Create → expect 201, Location header /api/Product/{id}, body {id, name:"Http Marker", price:12.50}
+# Copy "id" into @productId above.
+POST {{baseUrl}}/api/Product
+Content-Type: application/json
+
+{
+  "name": "Http Marker",
+  "price": 12.50
+}
+
+### 3. Get by id → expect 200, same product
+GET {{baseUrl}}/api/Product/{{productId}}
+
+### 4. Update (full replace of name + price) → expect 204, no body
+PUT {{baseUrl}}/api/Product/{{productId}}
+Content-Type: application/json
+
+{
+  "name": "Http Marker v2",
+  "price": 13.00
+}
+
+### 5. Get after update → expect 200, name "Http Marker v2", price 13.00
+GET {{baseUrl}}/api/Product/{{productId}}
+
+### 6. Get missing → expect 404 ProblemDetails
+GET {{baseUrl}}/api/Product/999999
+
+### 7. Update missing → expect 404
+PUT {{baseUrl}}/api/Product/999999
+Content-Type: application/json
+
+{
+  "name": "Nope",
+  "price": 1
+}
+
+### 8. Delete → expect 204
+# WARNING: deleting a product also deletes every sale of it (cascade, CLAUDE-project.md §6 #1).
+# Only delete products you created here.
+DELETE {{baseUrl}}/api/Product/{{productId}}
+
+### 9. Delete again / missing → expect 404
+DELETE {{baseUrl}}/api/Product/{{productId}}

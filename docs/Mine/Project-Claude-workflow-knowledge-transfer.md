@@ -554,9 +554,15 @@ The header block, exactly:
 dated and marks where a bug originates.
 
 ### 10.3 `.http` conventions
-`@baseUrl` at the top. Numbered `###` requests whose titles state the expected status. `# @name` requests chain IDs via
-`{{name.response.body.$.field}}`. Data is created through the API. DB checks are listed as `sqlcmd` lines. There are no
-secrets (auth isn't enforced yet).
+The files are written for **Visual Studio 2022 17.8**, which has no response chaining. `@baseUrl` and `@xxxId = 0`
+variables go at the top. Numbered `### N. <action> → expect <status>` requests include "Copy … → @var" instructions,
+and `# VERIFY:` / `# DB:` lines hold the checks. Data is created through the API. There are no secrets (auth isn't
+enforced yet).
+
+**Baseline files** (written 2026-11-05, every expectation observed against the running API): `http/README.md`,
+`00-smoke.http`, `products.http`, `distributors-flow.http`, `sells.http`, `payouts-flow.http` (exact payout amounts,
+rerun = `[]`), and `known-defects.http`, which reproduces the `CLAUDE-project.md` §6 defects with their *current* behavior.
+When a defect gets fixed, `/complete` updates its request to the correct expectation.
 
 ---
 
