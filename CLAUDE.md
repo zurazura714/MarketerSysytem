@@ -76,6 +76,18 @@ Note: Service does **not** reference Repository/Data — it depends only on the 
 
 **File-scoped namespaces and primary constructors** are the house style.
 
+## Feature workflow
+
+Features and fixes go through gated project commands in `.claude/commands/`: **`/design` → `/brief` → `/implement` → `/review` → `/pr-review` → `/verify` → `/complete`**, plus `/handoff`. Claude implements; **the user reviews** (per phase, and gives the binding `/review` verdict). Full guide: `docs/Mine/Project-Claude-workflow-knowledge-transfer.md`; coordinator skill: `marketer-feature-workflow`.
+
+- **Source-of-truth order:** explicit user decision → accepted ADRs (`docs/decisions/`, incl. `Accepted (retroactive)`; prior records in `docs/superpowers/specs/`) → code/tests/migrations → approved brief → `CLAUDE.md` + `CLAUDE-project.md` + `.claude/rules/` → `marketer-*` skills → similar code → general knowledge. Surface conflicts; never pick silently.
+- **Gates:** no code before an approved design **and** an approved brief; `/implement` stops after each phase for the user's go-ahead (unless "run all phases" is recorded in the brief); `/verify` requires the user's APPROVE in the brief's Review log; `/complete` requires `VERIFICATION PASSED`.
+- **Plugins:** in this repo the project commands own the feature lifecycle — do not invoke superpowers / pr-review-toolkit / code-review skills inside a workflow stage. Outside the workflow they remain available.
+- **Docker exemption:** while Docker learning is in progress, Docker work follows the Docker standing rule above (user drafts, Claude reviews) and never goes through this workflow. When the user declares Docker learning finished, container and Azure work joins the workflow.
+- **Artifacts:** `docs/decisions/` (ADRs + conventions README), `docs/briefs/` (brief = execution contract + gate ledger), `http/` (`<feature>-flow.http`), `docs/handoffs/`.
+- **Git:** one branch per feature (`feature/<slug>` or `fix/<slug>` from `master`); local commits per phase; never push or merge unless asked.
+- `docs/Mine/` holds the Craftsmen reference setup (study material) — never edit it, never apply its rules here.
+
 ## Domain Highlights
 
 - **`Distributor`** is the root entity. 1:1 → `Passport`, 1:N → `Address`, `ContactInfo`, `Picture`, `BonusPayment`. Self-referencing via `RecomendatorID`.
