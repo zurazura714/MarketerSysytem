@@ -121,7 +121,8 @@ Never claim `FEATURE COMPLETE` before review, verification and docs are done. It
 | ADR | written only after approval, only for ARCHITECTURAL depth, then reviewed by the user |
 | Brief → implement | `BRIEF READY FOR USER REVIEW` → the user approves → Status `READY TO IMPLEMENT` |
 | Phase → next phase | the user's go-ahead (box ticked) or Run all phases granted |
-| Review → verify | no open P0/P1/P2 **and** the latest Review log entry has user verdict `APPROVE` or `APPROVE WITH NITS` |
+| Review → verify | the latest `/review` (or `/pr-review`) entry in the Review log has user verdict `APPROVE` or `APPROVE WITH NITS` (`/verify` lines don't count) |
+| Fix loop | `REVIEW CHANGES REQUESTED` or `VERIFICATION FAILED` → `/implement` adds a user-confirmed "Fixes" phase → `/review` again |
 | Verify → complete | review gate passed **and** the latest `/verify` entry is `VERIFICATION PASSED` |
 
 ## 7. Minor vs material deviation

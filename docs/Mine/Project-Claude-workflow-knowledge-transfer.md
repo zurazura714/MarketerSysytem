@@ -73,7 +73,8 @@
 | You want the reasoning behind existing code written down | `/design record the decision behind <X>` | ADR with status `Accepted (retroactive)` (§11) |
 | Design (or ADR) approved | `/brief <ADR path / feature>` | `docs/briefs/<feature>-implementation-brief.md` with phases and a gate ledger |
 | Brief approved | `/implement <brief>` | Phase 1 code + tests + one commit → **stops for your review** |
-| You reviewed a phase and it's fine | `go` (in the same session), or `/implement <brief>` (in a new one) | next phase |
+| You reviewed a phase and it's fine | `go` (in the same session), or `/implement <brief> go` (in a new one) | previous phase ticked, next phase runs |
+| `/review` said REQUEST CHANGES, or `/verify` FAILED | `/implement <brief>` | proposes one "Fixes" phase → you confirm → it runs → `/review` again |
 | You don't want to stop between phases | "run all phases" | recorded in the brief; phases run back to back |
 | All phases done | `/review` | findings + review packet + Claude's recommendation; **you reply with your verdict** |
 | Before merging the branch to `master` | `/pr-review` | whole-branch check + merge advice; you give the verdict |
@@ -409,7 +410,8 @@ intro         what this stage is; $ARGUMENTS
 - Gives merge advice, but you merge. It never merges or pushes.
 
 ### 6.6 `/verify`: runtime proof
-- **Gate first:** the latest Review log entry must carry *your* APPROVE, otherwise `VERIFICATION BLOCKED`.
+- **Gate first:** the latest `/review` (or `/pr-review`) entry in the Review log must carry *your* APPROVE or APPROVE
+  WITH NITS (`/verify` lines don't count), otherwise `VERIFICATION BLOCKED`.
 - Starts the API on Development + LocalDB, writes `http/<feature>-flow.http`, runs the scenarios, and **checks the
   database** (`sqlcmd`).
 - Classifies failures (setup / flow / implementation bug / design conflict / environment). It never patches production code.

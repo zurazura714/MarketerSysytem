@@ -32,8 +32,9 @@ Do not:
 
 # 1. Preconditions
 
-- The brief Status is `READY TO IMPLEMENT`, `IMPLEMENTING` or `PHASE AWAITING USER REVIEW`. Otherwise stop and say which
-  stage is missing.
+- The brief Status is `READY TO IMPLEMENT`, `IMPLEMENTING` or `PHASE AWAITING USER REVIEW`, or a **fix-loop
+  status**: `REVIEW CHANGES REQUESTED` (from `/review` or `/pr-review`) or `VERIFICATION FAILED` (implementation bug).
+  Otherwise stop and say which stage is missing.
 - No unresolved design questions in the brief.
 - `git status` is clean, apart from expected brief edits.
 
@@ -45,9 +46,16 @@ header if it differs.
 
 # 3. Pick the phase
 
-The next phase is the first unticked box. If the previous phase is implemented but not ticked, and the user has now
-given their go-ahead in this message, tick it (`- [x] Phase N — <title> — user reviewed YYYY-MM-DD`) first. If no
-go-ahead was given, **stop** and re-present that phase's summary.
+The next phase is the first unticked box. If the previous phase is implemented but not ticked, and the user has given
+their go-ahead **in this message or in `$ARGUMENTS`** (e.g. `/implement <brief> go`), tick it
+(`- [x] Phase N — <title> — user reviewed YYYY-MM-DD`) first. If no go-ahead was given, **stop** and re-present that
+phase's summary.
+
+**Fix loop.** If every phase is already ticked and the Status is `REVIEW CHANGES REQUESTED` or `VERIFICATION FAILED`:
+list the findings to fix (the latest Review log entry plus the user's notes, or the `/verify` failure report), propose
+**one** follow-up phase, and append it to the brief's Phases checklist **after the user confirms**:
+`- [ ] Phase N+1 — Fixes from <review|verify> YYYY-MM-DD — user reviewed`. Then implement it like any other phase.
+Fixes stay within the approved design. A finding that needs a new decision is a material deviation (§5).
 
 If the user says "run all phases", record `**Run all phases:** granted YYYY-MM-DD` and continue phase after phase
 without stopping, still reporting each one.
