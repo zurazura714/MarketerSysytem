@@ -8,7 +8,7 @@
 GET {{baseUrl}}/api/Product
 
 ### 2. Create → expect 201, Location header /api/Product/{id}, body {id, name:"Http Marker", price:12.50}
-# Copy "id" into @productId above.
+# Copy "id" → @productId
 POST {{baseUrl}}/api/Product
 Content-Type: application/json
 

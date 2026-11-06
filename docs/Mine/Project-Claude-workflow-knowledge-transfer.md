@@ -7,6 +7,9 @@
 > **Source.** The `MarketerSysytem` repository. `.claude/` and the `CLAUDE.md` "Feature workflow" section were created
 > on 2026-11-05 on branch `DockerTester` (commits `eb8a8fb` → `c441043`) from the design
 > `docs/superpowers/specs/2026-11-05-claude-feature-workflow-design.md`.
+> **Revised 2026-11-05 (later the same day):** fix loops added; `/verify` gate wording aligned; baseline `.http`
+> files for Visual Studio 2022; commit-on-go (nothing is committed without your go-ahead); and facts re-verified
+> against the running API (rounding, DI instances, enum serialization).
 > If the repository and this document disagree, **the repository wins**. Update this guide when `.claude/` changes.
 >
 > **The Craftsmen original** stays in `docs/Mine/craftsmen-claude-workflow-knowledge-transfer.md`, with its files in
@@ -41,9 +44,10 @@
 - This repo turns Claude Code into a **gated feature pipeline**:
   `/design → /brief → /implement → /review → /pr-review → /verify → /complete`, plus `/handoff` to move work between
   sessions.
-- **Claude writes the code, and you review it.** `/implement` works in small **review phases**, makes one local commit per
-  phase and **stops for your go-ahead**. `/review` gives you a review packet and its *recommended* verdict, and **your
-  verdict is the one that counts**.
+- **Claude writes the code, and you review it.** `/implement` works in small **review phases**. Each phase is left
+  **uncommitted** while you review it with `git diff`, and **your "go" is what commits it**. Nothing is committed
+  without you. `/review` gives you a review packet and its *recommended* verdict, and **your verdict is the one that
+  counts**.
 - Each command **owns one stage**: strict "allowed writes", an exact verdict vocabulary, and a report template.
   Nothing moves forward without an explicit approval or a passing verdict.
 - **Knowledge is layered by how often it's needed:**
@@ -57,8 +61,8 @@
   session knows exactly which gates have passed.
 - **Skills and agents are never the authority.** Accepted ADRs and current code are. The payout skill even says
   "never trust this file's numbers; reconstruct them from the code."
-- **Evidence over assertion:** green tests ≠ approval, HTTP 200 ≠ pass (check the database), Claude's recommendation ≠
-  your verdict, "feature complete" ≠ merged.
+- **Evidence over assertion:** green tests ≠ approval, HTTP 200 ≠ pass (check the database), a payout POST response ≠
+  the stored amount (it's unrounded), Claude's recommendation ≠ your verdict, "feature complete" ≠ merged.
 - **Docker learning is exempt** while you're learning. Afterwards, Docker and Azure work joins the workflow.
 
 ---
@@ -72,20 +76,21 @@
 | New idea, roadmap item, or a defect from `CLAUDE-project.md` §6 | `/design <description>` | classification, grouped questions with recommendations, design decision, then an ADR if warranted |
 | You want the reasoning behind existing code written down | `/design record the decision behind <X>` | ADR with status `Accepted (retroactive)` (§11) |
 | Design (or ADR) approved | `/brief <ADR path / feature>` | `docs/briefs/<feature>-implementation-brief.md` with phases and a gate ledger |
-| Brief approved | `/implement <brief>` | Phase 1 code + tests + one commit → **stops for your review** |
-| You reviewed a phase and it's fine | `go` (in the same session), or `/implement <brief> go` (in a new one) | previous phase ticked, next phase runs |
+| Brief approved | `/implement <brief>` | Phase 1 code + tests, **uncommitted** → **stops for your review** |
+| You reviewed a phase and it's fine | `go` (in the same session), or `/implement <brief> go` (in a new one) | that phase is ticked **and committed**, then the next phase runs |
+| You want changes in the phase | tell it what to change | changes applied (still uncommitted), phase re-presented |
 | `/review` said REQUEST CHANGES, or `/verify` FAILED | `/implement <brief>` | proposes one "Fixes" phase → you confirm → it runs → `/review` again |
-| You don't want to stop between phases | "run all phases" | recorded in the brief; phases run back to back |
+| You don't want to stop between phases | "run all phases" | recorded in the brief; phases run and commit back to back |
 | All phases done | `/review` | findings + review packet + Claude's recommendation; **you reply with your verdict** |
 | Before merging the branch to `master` | `/pr-review` | whole-branch check + merge advice; you give the verdict |
 | Your review verdict is APPROVE | `/verify <feature>` | `http/<feature>-flow.http` + `VERIFICATION PASSED / FAILED / BLOCKED` |
-| Verified | `/complete <feature>` | `README.md`, `CLAUDE-project.md` and `CLAUDE.md` synced → `FEATURE COMPLETE` |
+| Verified | `/complete <feature>` | `README.md`, `CLAUDE-project.md` and `CLAUDE.md` synced → `FEATURE COMPLETE` + a proposed commit (you say when) |
 | Pausing or switching session | `/handoff` | `docs/handoffs/<feature>-handoff.md` with **one** next action |
 
 Example run (illustrative):
 
 ```text
-/design Review #2: concurrent payout runs double-pay
+/design §6 #2: concurrent payout runs double-pay
 /brief  docs/decisions/0001-payout-run-concurrency.md
 /implement docs/briefs/payout-run-concurrency-implementation-brief.md
    ... Phase 1 summary ... → you: "go"
@@ -106,7 +111,7 @@ decision, and `/brief` copies them into the brief header.
 | `/design` | `DISCOVERY STOP` · `SPIKE READY` / `SPIKE COMPLETE` · `BOUNDED DESIGN APPROVED` · `ADR READY FOR USER REVIEW` |
 | `/brief` | `BRIEF READY FOR USER REVIEW` |
 | `/implement` | `PHASE AWAITING USER REVIEW` · `IMPLEMENTATION READY FOR REVIEW` · `BLOCKED BY DESIGN` |
-| `/review`, `/pr-review` | Claude **recommends** `APPROVE` · `APPROVE WITH NITS` · `REQUEST CHANGES`, and **you decide** |
+| `/review`, `/pr-review` | Claude **recommends** `APPROVE` · `APPROVE WITH NITS` · `REQUEST CHANGES`, and **you decide** (or a stop: `IMPLEMENTATION NOT READY FOR REVIEW` when phases are unticked) |
 | `/verify` | `VERIFICATION PASSED` · `VERIFICATION FAILED` · `VERIFICATION BLOCKED` |
 | `/complete` | `FEATURE COMPLETE` · `COMPLETION BLOCKED` |
 | `/handoff` | `HANDOFF READY` + stage + exactly one next action |
@@ -163,7 +168,7 @@ recruitment-chain semantics**, migration/data strategy, or sequencing and prereq
 ### 2.6 Fresh-session read order
 
 `CLAUDE.md` → the command for the next stage → handoff file (if any) → ADR/design → brief (**Status, Phases, Review log**)
-→ `git status` / `git log master..HEAD` → only the relevant rules, skills and code. **Don't re-feed the old chat.**
+→ `git status` / `git log <base>..HEAD` → only the relevant rules, skills and code. **Don't re-feed the old chat.**
 
 ### 2.7 Day-to-day tips
 
@@ -173,6 +178,10 @@ recruitment-chain semantics**, migration/data strategy, or sequencing and prereq
 - Reply to `/review` with a clear verdict word. Until you do, the Review log says `pending` and `/verify` will refuse to run.
 - Ask "run all phases" only for small, low-risk briefs. Phase stops are your main quality lever.
 - Saying "docker learning, I finished X" still triggers the Docker standing rule, not this workflow.
+- **Nothing is committed without you.** Review a phase with `git diff`. Your "go" commits exactly the files listed in the
+  phase summary. `/review`, `/verify` and `/complete` leave their files uncommitted and tell you what's pending.
+- **Stage what you've reviewed.** `git add` the parts you accept; Claude's later edits then show up on their own in
+  `git diff` (unstaged), and `/implement` asks before committing anything that differs from what you staged.
 
 ---
 
@@ -205,11 +214,11 @@ Notes:
 |---|---|---|---|
 | `/design` | `marketer-feature-workflow` (+ `marketer-payout-rules` invariants when money is involved) | none | one ADR in `docs/decisions/` (only after approval, only if warranted) |
 | `/brief` | `marketer-feature-workflow` (header formats) | none | one brief in `docs/briefs/` |
-| `/implement` | `marketer-service-slice`; `marketer-payout-rules` / `marketer-migration-safety` when triggered | `service-slice-implementer`, `service-test-writer` (optional) | code, tests, migrations, brief header ticks, one commit per phase |
+| `/implement` | `marketer-service-slice`; `marketer-payout-rules` / `marketer-migration-safety` when triggered | `service-slice-implementer`, `service-test-writer` (optional) | code, tests, migrations, brief header ticks; one commit per phase **on your "go"** |
 | `/review` | `marketer-migration-safety` when the schema changed | `feature-reviewer`; `payout-rules-reviewer` only when money/chain code changed | one Review log line |
 | `/pr-review` | `marketer-pr-review` (+ specialists when triggered) | `feature-reviewer`, `payout-rules-reviewer` when triggered | one Review log line |
-| `/verify` | `marketer-http-verification` | none | `http/<feature>-flow.http` + a Review log line |
-| `/complete` | `marketer-feature-workflow` | none | docs only |
+| `/verify` | `marketer-http-verification` | none | `http/<feature>-flow.http` (+ the fixed defect's request in `http/known-defects.http`) + a Review log line |
+| `/complete` | `marketer-feature-workflow` | none | docs only, then a proposed commit |
 | `/handoff` | `marketer-feature-workflow` | none | one handoff file |
 
 ```text
@@ -217,7 +226,7 @@ Notes:
                         │                            │
  /design ───────────────┴──── discovery, questions, design ─────────────► docs/decisions/NNNN-*.md
  /brief  ─────────────────── re-verify repo, phased steps, gate ledger ──► docs/briefs/*-implementation-brief.md
- /implement ─► [service-slice-implementer] + marketer-service-slice ─────► code, tests, migration, 1 commit/phase ─► YOU review
+ /implement ─► [service-slice-implementer] + marketer-service-slice ─────► code, tests (uncommitted) ─► YOU review ─► "go" = commit
  /review ────► [feature-reviewer] (+ [payout-rules-reviewer]) ──────────► review packet ─► YOUR verdict ─► Review log
  /pr-review ─► marketer-pr-review (+ specialists) ──────────────────────► merge advice ─► YOUR verdict
  /verify ────► marketer-http-verification ──────────────────────────────► http/*-flow.http + DB checks
@@ -282,18 +291,18 @@ end. A wrong turn in Phase 1 costs one phase, not the whole feature.
 | Gate | Condition | Key sentence |
 |---|---|---|
 | Design approval | a compact "Design decision" is presented and explicitly approved | "I like the direction" ≠ "the design is approved" |
-| ADR review | ADR written after approval (ARCHITECTURAL only), then you review it | "Approval of the idea is not approval of an unwritten ADR." |
+| ADR review | ADR written after approval (ARCHITECTURAL depth, or a retroactive record), then you review it | "Approval of the idea is not approval of an unwritten ADR." |
 | Brief approval | `BRIEF READY FOR USER REVIEW` → your approval → Status `READY TO IMPLEMENT` | "Approval of an ADR is not approval to implement." |
-| **Phase gate** | your go-ahead ticks the phase box, or "run all phases" is recorded | Claude never ticks a box on its own |
-| Review → verify | no open P0/P1/P2 **and** your `APPROVE` / `APPROVE WITH NITS` in the Review log | Claude's recommendation never passes the gate |
+| **Phase gate** | your go-ahead ticks the phase box **and commits the phase**, or "run all phases" is recorded | Claude never ticks a box or commits on its own |
+| Review → verify | your `APPROVE` / `APPROVE WITH NITS` on the latest `/review` (or `/pr-review`) entry in the Review log | Claude recommends `REQUEST CHANGES` while any P0/P1/P2 is open, but only your verdict passes the gate |
 | Verify → complete | review gate passed **and** `VERIFICATION PASSED` | otherwise `COMPLETION BLOCKED` |
 
 ### 5.3 Loops back
 
 ```text
-phase review    you request changes          → fix in a new commit → re-present the phase
-/review         your REQUEST CHANGES         → fix (/implement) → /review
-/verify         FAILED (implementation bug)  → fix → /review → /verify
+phase review    you request changes          → fix (still uncommitted) → re-present the phase
+/review         your REQUEST CHANGES         → /implement proposes a "Fixes" phase → you confirm → review → "go" → /review
+/verify         FAILED (implementation bug)  → same Fixes phase via /implement → /review → /verify
 /verify         design / contract gap        → /design
 /complete       BLOCKED                      → earliest stage that can fix it
 /implement      material deviation           → /design or /brief
@@ -306,7 +315,7 @@ phase review    you request changes          → fix in a new commit → re-pres
 
 | Case | Flow |
 |---|---|
-| **Bounded bug fix** (e.g. a `CLAUDE-project.md` §6 defect) | `/design` with root cause (what failed, why, blast radius, why tests missed it, prevention) → brief → implement with a **regression test that fails first** → review → verify if runtime matters → `/complete` moves the defect to §6 "Fixed" |
+| **Bounded bug fix** (e.g. a `CLAUDE-project.md` §6 defect) | `/design` with root cause (what failed, why, blast radius, why tests missed it, prevention) → brief → implement with a **regression test that fails first** → review → verify (flips the defect's request in `http/known-defects.http`) → `/complete` moves the defect to §6 "Fixed" |
 | **Retroactive decision** | `/design record the decision behind X` → `ALREADY IMPLEMENTED` → approval → ADR `Accepted (retroactive)`. No brief, no code (§11) |
 | **Spike** | `/design` classifies SPIKE → exact question → approved investigation → findings + recommendation. No production code |
 | **Prerequisite missing** | name it → why → design and build it first → return. Never hide foundations inside a feature |
@@ -331,8 +340,8 @@ and the diff.
 > These are **worked examples** of how the workflow would handle real items from this repo. None of this has
 > been executed yet.
 
-**A. BOUNDED fix: `CLAUDE-project.md` §6 #2, "concurrent payout runs double-pay".**
-1. `/design Review #2`. Discovery reads `BonusPaymentService.GenerateBonusPaymentsForPeriodAsync`: unpaid sales are
+**A. A fix that starts BOUNDED and gets raised to ARCHITECTURAL: `CLAUDE-project.md` §6 #2, "concurrent payout runs double-pay".**
+1. `/design §6 #2`. Discovery reads `BonusPaymentService.GenerateBonusPaymentsForPeriodAsync`: unpaid sales are
    read, flagged in memory and committed once, with no concurrency token. Classification: `NEW` (no protection
    exists). Depth: raised from BOUNDED to **ARCHITECTURAL**, because it changes the transaction/concurrency model and
    adds a schema column. Questions: Q1 is the mechanism (A: `RowVersion` on `Sell` → second run gets 409; B: atomic
@@ -342,8 +351,8 @@ and the diff.
    property. Phase 2: the migration (`marketer-migration-safety`, LocalDB check). Phase 3: map
    `DbUpdateConcurrencyException` → 409 in `GlobalExceptionHandler`. User checks for Phase 1: "the test really
    overlaps the two runs", "no `CommitAsync` moved into the loop".
-3. `/implement` runs phase by phase with your go-aheads. `/review` uses `feature-reviewer` + `payout-rules-reviewer`.
-   You APPROVE.
+3. `/implement` runs phase by phase: each phase waits uncommitted for your review, and your "go" commits it. `/review`
+   uses `feature-reviewer` + `payout-rules-reviewer`. You APPROVE.
 4. `/verify` runs two payout POSTs back to back plus `sqlcmd` checks that the payment rows aren't duplicated.
    `/complete` moves #2 to "Fixed" in `CLAUDE-project.md`.
 
@@ -388,11 +397,16 @@ intro         what this stage is; $ARGUMENTS
 - Every step has Purpose / Changes / Rules to preserve / Tests/proof / Completion signal.
 
 ### 6.3 `/implement`: Claude builds, one phase at a time
-- Preconditions: brief `READY TO IMPLEMENT` (or mid-implementation) and a clean tree. It creates `feature/<slug>` from
-  `master`.
-- Per phase: test first → implement (`marketer-service-slice`) → `dotnet build` (0 warnings) → `dotnet test` → **one
-  local commit** → **phase summary** → stop.
-- It ticks a phase box only after your go-ahead. "Run all phases" is recorded in the brief.
+- Preconditions: brief `READY TO IMPLEMENT` (or mid-implementation), and nothing uncommitted except this feature's
+  phase and workflow files. It creates `feature/<slug>` from the brief's `<base>`, after checking that the base actually
+  contains the workflow. **Today `master` doesn't**: the workflow lives on `DockerTester` until you merge it, and
+  branching from `master` would make `.claude/` disappear mid-run.
+- Per phase: test first → implement (`marketer-service-slice`) → `dotnet build` (0 errors, no new warnings) → `dotnet test` →
+  **phase summary**, uncommitted, listing exactly which files your "go" will commit → stop.
+- Your "go" (in the chat, or `/implement <brief> go` in a new session) ticks the box and **commits** that phase.
+  Change requests are applied uncommitted and re-presented. "Run all phases" is recorded in the brief and also covers
+  the per-phase commits. The first commit includes the brief (and the ADR) if they're still uncommitted.
+- **Fix loop:** after your REQUEST CHANGES or a failed `/verify`, it proposes one "Fixes" phase for you to confirm.
 - Optional delegation to `service-slice-implementer` / `service-test-writer`.
 - Minor deviations are reported. Material ones stop it (`BLOCKED BY DESIGN`). It never pushes.
 
@@ -412,14 +426,18 @@ intro         what this stage is; $ARGUMENTS
 ### 6.6 `/verify`: runtime proof
 - **Gate first:** the latest `/review` (or `/pr-review`) entry in the Review log must carry *your* APPROVE or APPROVE
   WITH NITS (`/verify` lines don't count), otherwise `VERIFICATION BLOCKED`.
-- Starts the API on Development + LocalDB, writes `http/<feature>-flow.http`, runs the scenarios, and **checks the
-  database** (`sqlcmd`).
+- Starts the API on Development + LocalDB, writes `http/<feature>-flow.http` (reusing the baseline files), runs the
+  scenarios with curl, and **checks the database** (`sqlcmd`). Money is asserted on stored values, because the payout
+  POST response is unrounded (§6 #12).
+- If the feature fixes a `CLAUDE-project.md` §6 defect, it flips that defect's request in `http/known-defects.http` to
+  the correct expectation. Its files stay uncommitted.
 - Classifies failures (setup / flow / implementation bug / design conflict / environment). It never patches production code.
 
 ### 6.7 `/complete`: documentation only
 - Gate: your review APPROVE + `VERIFICATION PASSED`.
 - Syncs `CLAUDE-project.md` (rules, API catalog, data model, **defects → Fixed**), `CLAUDE.md` (test count, behavior
-  notes, Known Issues) and `README.md`. Runs the completion audit. Commits the docs.
+  notes, Known Issues) and `README.md`. It checks that `/verify` flipped `known-defects.http` and runs the completion
+  audit. Then it lists everything still uncommitted and **proposes** a commit, which happens only when you say so.
 - `FEATURE COMPLETE` ≠ merged or deployed.
 
 ### 6.8 `/handoff`: context transfer
@@ -454,18 +472,21 @@ examples are `SellService.CreateSellAsync` (small) and `DistributorService.Updat
 
 ### 7.3 `marketer-payout-rules` (domain specialist)
 It says "Never trust this file's numbers" and lists the files to reconstruct the rules from. It has a picture of the
-chain (root-first linker, level 0 = last ID), **8 payout invariants** (selection window, exactly-once flag + pay in one
-commit, upline order, a missing seller still paid, `decimal(18,2)`, per-sale rows, no concurrency protection yet), the
-chain invariants, a review checklist and verification hints.
+chain (root-first linker, level 0 = last ID), **8 payout invariants** (selection window, exactly-once flag + pay, one
+atomic commit, upline order, a missing seller still paid, **implicit half-away-from-zero rounding on write**, per-sale
+rows, no concurrency protection yet), the chain invariants, a review checklist and verification hints that reuse
+`http/payouts-flow.http`.
 
 ### 7.4 `marketer-migration-safety`
 Before/after-generation checklists. The big trap is **an unexpected `UpdateData` means non-determinism** in `HasData`.
 It covers the LocalDB proof via `sqlcmd`, P0/P1 criteria and the known schema debts not to fix incidentally.
 
 ### 7.5 `marketer-http-verification`
-How to start the API, where the base URL comes from (`launchSettings.json`, currently `http://localhost:5023`), the
-`/healthz` readiness check, a one-flow-file format with named requests and chained IDs, creating data through the API
-instead of assuming seed IDs, **DB side-effect checks**, the failure classification and the report.
+How to start and stop the API (`taskkill` on Windows; a running API locks the build), where the base URL comes from
+(`launchSettings.json`, currently `http://localhost:5023`), the `/healthz` readiness check, the **Visual Studio 17.8
+flow-file format** (hand-filled `@xxxId` variables, `Copy … → @var` comments, a `@runTag` for re-runs), reuse of the
+baseline files in `http/`, creating data through the API instead of assuming seed IDs, **DB side-effect checks**, the
+`known-defects.http` update rule, the failure classification and the report.
 
 ### 7.6 `marketer-pr-review`
 Independent reconstruction **before** reading the diff, branch-level questions, evidence, and output with "Claude
@@ -484,6 +505,10 @@ recommends / Merge advice / Your verdict".
 
 Preferred pattern: **main command → at most one general agent → one specialist only when triggered.** No fan-out.
 
+The agents' `tools:` lists don't include the Skill tool, so they can't invoke skills. Each agent therefore **reads the
+skill files directly** (`.claude/skills/<name>/SKILL.md`), and that path is spelled out in every agent definition.
+That also means they can never invoke a plugin skill.
+
 ---
 
 ## 9. CLAUDE.md and the path-scoped rules (6)
@@ -491,22 +516,23 @@ Preferred pattern: **main command → at most one general agent → one speciali
 ### 9.1 `CLAUDE.md`
 It's always loaded. It has the project map (stack, layout, key patterns, domain highlights, build/run/test, known issues,
 roadmap) plus a short **"Feature workflow"** section: stage list, source-of-truth order, gates, plugin rule, Docker
-exemption, artifact folders, the git branch rule, and the note that `docs/Mine/` is reference only. Detail lives in commands and
+exemption, artifact folders, the git rule (a branch per feature; commits only on your go-ahead), and the note that the Craftsmen files in `docs/Mine/` are reference only (this guide, which lives there too, is maintained). Detail lives in commands and
 skills, not in `CLAUDE.md`.
 
 ### 9.2 The six rules
 
 | Rule | `paths:` | Key content |
 |---|---|---|
-| `domain.md` | `MarketerSystem.Domain/**` | POCO style kept; policies are pure static classes; `GenerationChain` is the only linker encoder/decoder; known model debts not to fix incidentally |
+| `domain.md` | `MarketerSystem.Domain/**` | POCO style kept; lazy loading is off; policies are pure static classes; `GenerationChain` is the only linker encoder/decoder; enums are stored and serialized as ints (rename = code-only, renumber = data change); known model debts not to fix incidentally |
 | `services.md` | `MarketerSystem.Service/**`, `MarketerSystem.Abstractions/**` | Service depends only on interfaces; materialized results; one commit for multi-step work; the exception → status table; rules come from policies; DI registration in `Program.cs` |
-| `persistence.md` | `MarketerSystem.Data/Context/**`, `MarketerSystem.Repository/**` | DbContext = Unit of Work; `HasPrecision(18,2)`; deliberate `OnDelete`; repositories never commit; query discipline |
+| `persistence.md` | `MarketerSystem.Data/Context/**`, `MarketerSystem.Repository/**` | DbContext = Unit of Work, but `IUnitOfWork` and `MarketerDBContext` are **two instances** per scope (§6 #11), so app code uses only `IUnitOfWork`; `HasPrecision(18,2)`; deliberate `OnDelete`; repositories never commit; query discipline |
 | `migrations.md` | `MarketerSystem.Data/Migrations/**`, `…/Context/**` | `dotnet ef` commands; **EF 10 pending-model-changes trap** (deterministic seeds, explicit offsets); `Up`/`Down` review; LocalDB proof |
 | `api.md` | `MarketerSysytem.Web/**`, `MarketerSystem.Common/**` | thin controllers; typed `ActionResult<T>`; ProblemDetails; DTO = contract; the `default`-overwrite trap; Mapster only; middleware order |
 | `testing.md` | `MarketerSystem.Tests/**` | two-tier strategy (InMemory + real repos; Moq only for the `ServiceBase` contract); Shouldly; xUnit v3 cancellation token; the `Domain` namespace trap; what to test |
 
 ### 9.3 Conventions protected by the build
-`dotnet build` with 0 warnings and the 55-test suite are the safety net today. Unlike Craftsmen, there are no
+`dotnet build` (0 errors, and no warnings beyond the NuGet advisories of `CLAUDE-project.md` §6 #13 until that's
+fixed) and the 55-test suite are the safety net today. Unlike Craftsmen, there are no
 architecture or contract tests yet (e.g. "controllers never reference repositories"). Adding them would be a good
 small feature to run through this workflow.
 
@@ -522,8 +548,8 @@ small feature to run through this workflow.
 | Verification flow | `http/<feature>-flow.http` | `/verify` | one per feature; Rider / VS Code REST Client / VS 2022 |
 | Project docs | `README.md`, `CLAUDE-project.md`, `CLAUDE.md` | `/complete` | defects move to "Fixed" |
 | Handoff | `docs/handoffs/<feature>-handoff.md` | `/handoff` | one next action |
-| Branch | `feature/<slug>` or `fix/<slug>` from `master` | `/implement` | one branch per feature |
-| Commit | `<feature>: phase N — <title>` | `/implement` | one per phase; local only |
+| Branch | `feature/<slug>` or `fix/<slug>` from `<base>` (normally `master`, once it holds the workflow) | `/implement` | one branch per feature |
+| Commit | `<feature>: phase N — <title>` | `/implement` | one per phase, made **only on your "go"**; local only. Other stages' files stay uncommitted until you say so |
 
 The folders are created on first use (`docs/decisions/README.md` already exists).
 
@@ -536,13 +562,14 @@ new ADR that supersedes the old one.
 The header block, exactly:
 
 ```markdown
-**Status:** READY TO IMPLEMENT — 2026-11-20
+**Status:** VERIFICATION PASSED — 2026-11-22
 **Branch:** feature/payout-run-concurrency  (base: master)
 **Design:** docs/decisions/0001-payout-run-concurrency.md
 
 ### Phases
 - [x] Phase 1 — Regression test + RowVersion — user reviewed 2026-11-21
-- [ ] Phase 2 — Migration — user reviewed
+- [x] Phase 2 — Migration — user reviewed 2026-11-21
+- [x] Phase 3 — 409 mapping for concurrency conflicts — user reviewed 2026-11-22
 **Run all phases:** not granted
 
 ### Review log
@@ -550,7 +577,8 @@ The header block, exactly:
 - 2026-11-22 /verify — VERIFICATION PASSED (http/payout-run-concurrency-flow.http)
 ```
 
-(Illustrative values.) Then come the 16 numbered sections listed in §6.2. The "Verified current state" section is
+(An illustrative snapshot taken right after `/verify`. The next step would be `/complete`.) Then come the 16 numbered
+sections listed in §6.2. The "Verified current state" section is
 dated and marks where a bug originates.
 
 ### 10.3 `.http` conventions
@@ -562,7 +590,8 @@ enforced yet).
 **Baseline files** (written 2026-11-05, every expectation observed against the running API): `http/README.md`,
 `00-smoke.http`, `products.http`, `distributors-flow.http`, `sells.http`, `payouts-flow.http` (exact payout amounts,
 rerun = `[]`), and `known-defects.http`, which reproduces the `CLAUDE-project.md` §6 defects with their *current* behavior.
-When a defect gets fixed, `/complete` updates its request to the correct expectation.
+When a defect gets fixed, `/verify` flips its request to the correct expectation, and `/complete` checks that it did and
+moves the defect to §6 "Fixed". Every request in these files was executed exactly as written on 2026-11-05.
 
 ---
 
@@ -589,10 +618,10 @@ Your plan after Docker learning is to **record the decisions already living in t
 |---|---|---|
 | 1 | Layered architecture: 8 projects, Service depends only on Abstractions | `CLAUDE.md` layout, the csproj references |
 | 2 | `IQueryable` repositories (`Set()`), composition in services | `IRepositoryBase.cs`, `b0f089d` |
-| 3 | DbContext as Unit of Work; add-if-detached `SaveAsync`; one commit for multi-step work | `MarketerDBContext.cs`, `RepositoryBase.cs`, `ServiceBase.cs` |
+| 3 | DbContext as Unit of Work; add-if-detached `SaveAsync`; one commit for multi-step work (consequence to record: two DbContext instances per scope, §6 #11) | `MarketerDBContext.cs`, `RepositoryBase.cs`, `ServiceBase.cs`, `Program.cs` |
 | 4 | Business logic in services, thin controllers, exceptions → ProblemDetails | `GlobalExceptionHandler.cs`, `b0f089d` |
 | 5 | `GenerationLinker` denormalized upline + `GenerationChain` policy (format, max depth 5) | `GenerationChain.cs`, its tests |
-| 6 | Payout algorithm: 10/5/1 %, per-sale rows, atomic flag-and-pay | `BonusPaymentService.cs`, `BonusPercentages.cs` |
+| 6 | Payout algorithm: 10/5/1 %, per-sale rows, atomic flag-and-pay (consequences to record: no concurrency protection §6 #2; implicit rounding on write §6 #12) | `BonusPaymentService.cs`, `BonusPercentages.cs` |
 | 7 | Sell price snapshot (three columns) | `SellService.cs`, Known Issue #4 |
 | 8 | Deterministic seeds + `HasPrecision(18,2)` | migration `20260611195148_…` |
 | 9 | Mapster and Shouldly instead of AutoMapper and FluentAssertions (licensing) | `Directory.Packages.props` |
@@ -621,7 +650,8 @@ linking §6 #2), and the defects become the backlog for the first real features.
 14. **Evidence over assertion:** tests pass ≠ correct; 200 ≠ pass; InMemory ≠ SQL Server; recommended ≠ approved;
     complete ≠ merged.
 15. **Context efficiency by design:** targeted reads, one general reviewer + one triggered specialist, fresh sessions.
-16. **Git safety:** feature branches and local commits are fine; never push, merge or rewrite history.
+16. **Git safety and consent:** feature branches are fine; commits happen only on the human's go-ahead; never push,
+    merge or rewrite history.
 17. **Money code gets a specialist:** the riskiest domain area gets its own skill and reviewer that hand-trace examples.
 18. **Durable artifacts are the memory:** chat is disposable.
 
@@ -639,10 +669,10 @@ linking §6 #2), and the defects become the backlog for the first real features.
 | Web/iOS/Android client guide (MD + HTML) | `/complete` syncs `README.md`, `CLAUDE-project.md`, `CLAUDE.md` | no client apps; it's a portfolio repo |
 | "Human developer implements from the brief" path | dropped. **Claude implements, you review** | how you work in this repo |
 | `/review` gives Claude's verdict | `/review` gives a **recommendation + review packet**; **your verdict is binding** and recorded | you're the reviewer of record |
-| `/implement` runs the whole brief | `/implement` runs **one phase**, commits and stops | small, reviewable diffs |
+| `/implement` runs the whole brief and makes local commits | `/implement` runs **one phase** and stops **uncommitted**; **your "go" commits it** | small, reviewable diffs; nothing committed without you (your rule, 2026-11-05) |
 | Brief status line | brief **gate ledger** (Status, Phase checklist, Run all phases, Review log) | gates checkable across fresh sessions |
 | Jira ticket input | free text or a `CLAUDE-project.md` §6 defect ID | no Jira |
-| Rider `.http` + shared env file + manual tokens | one `.http` file with `@baseUrl`, any editor, no tokens | single host, auth not enforced |
+| Rider `.http` + shared env file + manual tokens | Visual Studio 2022 (17.8) `.http` files: `@baseUrl`, hand-filled `@xxxId` variables, a `@runTag`, no tokens; plus baseline files for every endpoint and `known-defects.http` | your editor has no response chaining; single host; auth not enforced |
 | `docs/ENVIRONMENTS.md`, testing guides | not needed yet | single Development environment until Month 2 |
 | ADR statuses | + **`Accepted (retroactive)`** and a **retroactive mode** in `/design` | your plan to backfill decisions for existing code |
 | (none) | **Docker exemption** | Docker is your self-study track until you finish it |
@@ -699,6 +729,9 @@ CLAUDE-project.md                           functional spec, API catalog, defect
 ├── agents/     service-slice-implementer.md · service-test-writer.md · feature-reviewer.md · payout-rules-reviewer.md
 └── rules/      domain.md · services.md · persistence.md · migrations.md · api.md · testing.md
 docs/decisions/README.md                    ADR conventions, template, prior records
+http/README.md                              how to run the .http files in Visual Studio 2022
+http/00-smoke.http · products.http · distributors-flow.http · sells.http · payouts-flow.http · known-defects.http
+MarketerSysytem.Web/MarketerSysytem.Web.http   template file; health check + pointer to http/
 docs/superpowers/specs/2026-11-05-claude-feature-workflow-design.md   the design behind this setup
 docs/superpowers/plans/2026-11-05-claude-feature-workflow.md          the build plan
 ```
@@ -709,10 +742,13 @@ docs/superpowers/plans/2026-11-05-claude-feature-workflow.md          the build 
 |---|---|
 | **Brief** | the implementation brief: execution contract + gate ledger for one feature |
 | **Gate ledger** | the brief header: Status, Phases checklist, Run all phases, Review log |
-| **Phase** | 1–3 brief steps implemented, committed and reviewed together |
+| **Phase** | 1–3 brief steps implemented and reviewed together, then committed on your "go" |
 | **Review packet** | `/review`'s guide for your review: change map, hotspots, risky assumptions, tested vs untested |
 | **Retroactive ADR** | an ADR recording a decision already implemented before this workflow; status `Accepted (retroactive)` |
 | **Material deviation** | an implementation discovery that needs a new decision, which stops `/implement` |
 | **Linker** | `Distributor.GenerationLinker`, the comma-separated root-first upline |
 | **Snapshot price** | the product price copied onto the `Sell` at sale time; payouts read it |
 | **Prior design record** | a `docs/superpowers/specs/*` document counted as accepted |
+| **Commit-on-go** | a phase stays uncommitted until your "go", which ticks it and commits it |
+| **Run tag** | the `@runTag` variable in `.http` files, used as `lastName` so re-runs don't mix in filter results |
+| **Known-defects file** | `http/known-defects.http`: today's buggy behavior of the §6 defects, flipped by `/verify` when one is fixed |

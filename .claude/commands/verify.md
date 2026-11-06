@@ -1,5 +1,6 @@
 ---
 description: Prove a reviewed MarketerSystem feature works end-to-end through the real API on Development + LocalDB with a durable http/<feature>-flow.http, including database side-effect checks. Requires the user's review APPROVE. No production fixes.
+argument-hint: '<feature slug | brief path>'
 ---
 
 You are running **MarketerSystem runtime verification**. Tests aren't runtime proof. This command proves the
@@ -16,7 +17,9 @@ Read `CLAUDE.md` first, then the brief (§10 API impact, §11 HTTP scenarios, Re
 
 # 0. Boundaries
 
-Allowed writes: `http/<feature-slug>-flow.http`, and one `/verify` line plus Status in the brief.
+Allowed writes: `http/<feature-slug>-flow.http`, the matching request in `http/known-defects.http` when the feature
+fixes a `CLAUDE-project.md` §6 defect (skill §5b), and one `/verify` line plus Status in the brief. All of them stay
+**uncommitted**. Mention them in the report so the user can commit them.
 
 Do not:
 - change production code, tests, migrations or expected behavior to make a request pass
@@ -44,8 +47,9 @@ the titles, data created through the API, and IDs chained from responses.
 
 # 4. Execute
 
-Run each request (with `curl` matching the `.http` file, or the IDE runner if available) and compare the status and
-body with expectations. Run the DB checks from brief §11 via `sqlcmd` (skill §5). Cover the brief's scenarios:
+Run each request with `curl`, exactly as the `.http` file says, substituting the IDs you captured, and compare the status
+and body with expectations. Run the DB checks from brief §11 via `sqlcmd` (skill §5). Assert money on the **stored**
+values (GET or `sqlcmd`), because the payout POST response is unrounded (§6 #12). Cover the brief's scenarios:
 happy path, validation, not found, conflict, rerun/idempotency, boundaries, regression.
 
 # 5. Classify failures
@@ -55,7 +59,8 @@ ENVIRONMENT / INFRASTRUCTURE ISSUE. Fix only flow and setup errors yourself, the
 
 # 6. Report and record
 
-A scenario table (request → expected → actual → result), the DB checks, any failure classifications, and then stop the API.
+A scenario table (request → expected → actual → result), the DB checks, any failure classifications, the files you
+wrote (uncommitted), and then stop the API (`taskkill /F /IM MarketerSysytem.Web.exe` on Windows).
 
 Append to the Review log: `- YYYY-MM-DD /verify — <VERDICT> (http/<feature-slug>-flow.http)` and set Status
 `VERIFICATION PASSED|FAILED|BLOCKED — YYYY-MM-DD`.

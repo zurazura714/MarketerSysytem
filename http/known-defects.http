@@ -1,77 +1,103 @@
 # Known defects: reproductions of CLAUDE-project.md §6 (observed 2026-11-05)
 #
-# The "expect" lines describe CURRENT (buggy) behavior. When a defect is fixed (via /design → … → /complete),
-# change its expectation to the correct behavior and move the defect to §6 "Fixed".
+# The "CURRENT" lines describe today's (buggy) behavior. When a defect is fixed through the workflow, /verify
+# changes its request here to the correct expectation and /complete moves the defect to §6 "Fixed".
 @baseUrl = http://localhost:5023
+
+# Change on every full re-run (Defect1, Defect2, …). It becomes the lastName of the distributors created here.
+@runTag = Defect1
 
 # Copy ids as instructed:
 # from request 1
 @recruiterId = 0
 # from request 2
 @recruitId = 0
-# from request 6
-@tempProductId = 0
 # from request 7
+@tempProductId = 0
+# from request 8
 @tempSellId = 0
+# from request 11
+@roundingProductId = 0
 
 ### 1. Setup: a recruiter → expect 201. Copy distributorID → @recruiterId
 POST {{baseUrl}}/api/Distributor
 Content-Type: application/json
 
-{ "firstName": "Recruiter", "lastName": "Defect", "birthDate": "1980-01-01", "gender": 1, "contactInfos": [], "addresses": [] }
+{ "firstName": "Recruiter", "lastName": "{{runTag}}", "birthDate": "1980-01-01", "gender": 1, "contactInfos": [], "addresses": [] }
 
 ### 2. Setup: their recruit → expect 201. Copy distributorID → @recruitId
 POST {{baseUrl}}/api/Distributor
 Content-Type: application/json
 
-{ "firstName": "Recruit", "lastName": "Defect", "birthDate": "1990-01-01", "gender": 1, "recomendatorID": {{recruiterId}}, "contactInfos": [], "addresses": [] }
+{ "firstName": "Recruit", "lastName": "{{runTag}}", "birthDate": "1990-01-01", "gender": 1, "recomendatorID": {{recruiterId}}, "contactInfos": [], "addresses": [] }
 
-### 3. §6 #4: delete a distributor who has recruits → CURRENT: 500 "Server error"
-# (self-referencing FK has no cascade → DbUpdateException → unmapped → 500)
+### 3. §6 #4: delete a distributor who has recruits → CURRENT: 500 "Server error" (nothing is deleted)
+# Why: the self-referencing FK has no cascade, so the DbUpdateException is unmapped and becomes 500.
 # CORRECT would be: 409 with an explanation.
 DELETE {{baseUrl}}/api/Distributor/{{recruiterId}}
 
 ### 4. §6 #5: recomendatorID = 0 → CURRENT: 500 "Server error"
-# (0 is treated as "no recruiter" when building the linker, but saved as FK 0 → FK violation)
+# Why: 0 is treated as "no recruiter" when building the linker but saved as FK value 0, so the FK is violated.
 # CORRECT would be: 201 root distributor (0 normalized to null) or 400.
 POST {{baseUrl}}/api/Distributor
 Content-Type: application/json
 
-{ "firstName": "Zero", "lastName": "Defect", "birthDate": "1990-01-01", "gender": 1, "recomendatorID": 0, "contactInfos": [], "addresses": [] }
+{ "firstName": "Zero", "lastName": "{{runTag}}", "birthDate": "1990-01-01", "gender": 1, "recomendatorID": 0, "contactInfos": [], "addresses": [] }
 
 ### 5. §6 #3: sale without soldDate → CURRENT: 201 with soldDate "0001-01-01T00:00:00+00:00"
-# (non-nullable DTO field; Mapster overwrites the entity's UtcNow default). Such a sale never falls into a real window.
+# Why: the DTO field is non-nullable, so Mapster overwrites the entity's UtcNow default. Such a sale never falls into a real window.
 # CORRECT would be: soldDate = server time now.
 POST {{baseUrl}}/api/Sell
 Content-Type: application/json
 
 { "distributorID": {{recruitId}}, "productID": 1 }
 
-### 5b. §6 #3 + #8 combined: payout with NO dates → CURRENT: 200 and it PAYS every unpaid 0001-01-01 sale
-# (missing FromDate/Todate bind to 0001-01-01; no validation of the window)
+### 6. §6 #3 + #8 combined: payout with NO dates → CURRENT: 200, and it PAYS every unpaid 0001-01-01 sale
+# Why: missing FromDate/Todate bind to 0001-01-01 and the window isn't validated.
 # CORRECT would be: 400 (window required, FromDate ≤ Todate).
 POST {{baseUrl}}/api/BonusPayment
 
-### 6. §6 #10 (new): product with empty name and negative price → CURRENT: 201
-# (ProductCreateDTO has no [Required]/[MaxLength]/[Range]). Copy "id" → @tempProductId
+### 7. §6 #10: product with empty name and negative price → CURRENT: 201
+# Why: ProductCreateDTO has no [Required]/[MaxLength]/[Range]. Copy "id" → @tempProductId
 # CORRECT would be: 400 validation errors for Name and Price.
 POST {{baseUrl}}/api/Product
 Content-Type: application/json
 
 { "name": "", "price": -3 }
 
-### 7. Setup for §6 #1: sell the temp product → expect 201. Copy "id" → @tempSellId
+### 8. Setup for §6 #1: sell the temp product → expect 201 (productTotalPrice -3.00!). Copy "id" → @tempSellId
 POST {{baseUrl}}/api/Sell
 Content-Type: application/json
 
 { "distributorID": {{recruitId}}, "productID": {{tempProductId}}, "soldDate": "2031-06-01T00:00:00+00:00" }
 
-### 8. §6 #1: delete the product → CURRENT: 204, and the sale is deleted with it (cascade)
+### 9. §6 #1: delete the product → CURRENT: 204, and the sale is deleted with it (cascade)
 # CORRECT would be: 409 (product has sales history) or a soft delete.
 DELETE {{baseUrl}}/api/Product/{{tempProductId}}
 
-### 9. §6 #1 proof: the sale from request 7 → CURRENT: 404 (it was cascade-deleted)
+### 10. §6 #1 proof: the sale from request 8 → CURRENT: 404 (it was cascade-deleted)
 GET {{baseUrl}}/api/Sell/{{tempSellId}}
+
+### 11. Setup for §6 #12: a product priced 12.55 → expect 201. Copy "id" → @roundingProductId
+POST {{baseUrl}}/api/Product
+Content-Type: application/json
+
+{ "name": "Rounding 12.55", "price": 12.55 }
+
+### 12. Setup for §6 #12: the recruit sells it in September 2031 → expect 201
+POST {{baseUrl}}/api/Sell
+Content-Type: application/json
+
+{ "distributorID": {{recruitId}}, "productID": {{roundingProductId}}, "soldDate": "2031-09-15T00:00:00+00:00" }
+
+### 13. §6 #12: payout for September → CURRENT: 200 with UNROUNDED amounts: Recruit 1.2550 · Recruiter 0.6275
+# Why: the response is built from in-memory values; nothing in the domain rounds.
+POST {{baseUrl}}/api/BonusPayment?FromDate=2031-09-01T00:00:00%2B00:00&Todate=2031-09-30T23:59:59%2B00:00
+
+### 14. §6 #12 proof: what was actually stored → CURRENT: 200 with 4 rows. Recruit 1.26 · Recruiter 0.63 (the 12.55 sale, rounded
+#     half away from zero on write) plus Recruit 1.00 · Recruiter 0.50 (the 0001-01-01 Pen sale paid by request 6)
+# CORRECT would be: the domain rounds explicitly with a decided rule, and the POST response equals the stored values.
+GET {{baseUrl}}/api/BonusPayment?LastName={{runTag}}&MinPrice=0.5
 
 # §6 #2 (concurrent payouts double-pay) can't be reproduced reliably from a single .http editor:
 # it needs two overlapping POST /api/BonusPayment calls. It will get a dedicated flow when it's fixed.

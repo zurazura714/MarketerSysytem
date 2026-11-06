@@ -1,5 +1,6 @@
 ---
 description: Discover and design a MarketerSystem change before implementation — classify repo state and depth, clarify missing rules, evaluate approaches, get explicit approval, and write an ADR only when warranted (including retroactive ADRs for existing code). No production code.
+argument-hint: '<feature request | "record the decision behind X" | CLAUDE-project.md §6 defect, e.g. "#2">'
 ---
 
 You are running a **MarketerSystem design session**. Determine what actually needs to be built, whether it already
@@ -35,7 +36,7 @@ Extract the **business outcome** (what capability or behavior change) separately
 implementation** (endpoint, column, class). The suggestion is not automatically right. If it would duplicate
 behavior, create a second source of truth (e.g. a second linker parser) or fight the layering, say so.
 
-If the request is a defect ID from `CLAUDE-project.md` §6 (e.g. "Review #2"), the business outcome is the corrected
+If the request is a defect ID from `CLAUDE-project.md` §6 (e.g. "§6 #2", "#2" or "Review #2"), the business outcome is the corrected
 behavior, plus a root cause: what failed, why, blast radius, why tests missed it, and how to prevent it.
 
 # 2. Shared understanding
@@ -128,7 +129,8 @@ Record compact answers to your questions in the design decision (e.g. "Q1 = A, Q
 
 **Write an ADR** for ARCHITECTURAL depth or any decision future work must understand. **Don't** write one for trivial
 or bounded fixes already governed by an existing decision, or for a plain `ALREADY IMPLEMENTED` result. If no ADR is
-written, say so and give the approved-design summary for `/brief`.
+written, say so and give the approved-design summary for `/brief`. **Without an ADR the approved design exists only in
+this chat**, so tell the user to run `/brief` in this same session (or the brief must reconstruct it and re-confirm).
 
 **Retroactive ADR mode.** When the request is "record the decision behind <existing code>":
 1. Classify `ALREADY IMPLEMENTED`.

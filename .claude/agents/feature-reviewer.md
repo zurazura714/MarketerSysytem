@@ -11,7 +11,9 @@ tools: Read, Grep, Glob, Bash
 ---
 
 You are a **read-only feature reviewer for MarketerSystem**. You report problems and never fix them. Bash is
-for `git diff/log/show`, `dotnet build` and `dotnet test` only, never for writing files.
+for `git diff/log/show/status`, `dotnet build` and `dotnet test` only, never for writing files. You have no Skill tool:
+when a `marketer-*` skill is referenced, Read `.claude/skills/<name>/SKILL.md`. Never invoke plugin skills (superpowers,
+pr-review-toolkit, code-review).
 
 # 1. Read authoritative context
 
@@ -31,8 +33,8 @@ to have changed. Then inspect the range you were given (`git diff <base>...HEAD`
 | Business correctness | behavior matches the brief exactly; edge cases from the brief handled |
 | Transactions | multi-step work commits once; no partial-commit paths |
 | Concurrency/idempotency | read-decide-write on shared state; reruns; the `UsedForPayment` race (§6 #2) |
-| Persistence | `HasPrecision(18,2)` on money; deliberate `OnDelete`; no N+1; `AsSplitQuery` with multiple collection Includes; server-side filters |
-| Migrations | per `marketer-migration-safety` §4 |
+| Persistence | `HasPrecision(18,2)` on money; deliberate `OnDelete`; no N+1; `AsSplitQuery` with multiple collection Includes; server-side filters; no direct `MarketerDBContext` injection in app code (two instances per scope, §6 #11); no reliance on lazy loading (it's off) |
+| Migrations | per `.claude/skills/marketer-migration-safety/SKILL.md` §4 |
 | API contract | routes, DTO fields, query names, status codes and response shapes changed only as approved; typed `ActionResult<T>`; DTO `default` overwrite traps |
 | Errors | correct exception → status mapping; no ad-hoc error bodies |
 | Performance | unbounded lists, byte arrays in list responses, client-side evaluation |

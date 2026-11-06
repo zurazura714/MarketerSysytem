@@ -34,11 +34,11 @@ pr-review-toolkit or code-review skills inside a workflow stage.
    ▼
 /brief ──► approved brief (phased)
    ▼
-/implement ──► phase 1 ─► STOP: user reviews ─► phase 2 ─► STOP … (or "run all phases")
+/implement ──► phase 1 (uncommitted) ─► STOP: user reviews ─► "go" = commit phase 1 ─► phase 2 ─► STOP … (or "run all phases")
    ▼
 /review ──► Claude's findings + review packet ─► USER's verdict (binding)
    ▼
-/pr-review (before merging the feature branch to master)
+/pr-review (before merging the feature branch into its base, normally master)
    ▼
 /verify ──► http/<feature>-flow.http + VERIFICATION verdict
    ▼
@@ -83,7 +83,7 @@ Every brief starts with this block. Commands read it to check gates and update i
 
 ```markdown
 **Status:** <status value> — YYYY-MM-DD
-**Branch:** feature/<slug>  (base: master)
+**Branch:** feature/<slug>  (base: <base>)
 **Design:** <ADR path, spec path, or "bounded design approved YYYY-MM-DD (Q1 = A, …)">
 
 ### Phases
@@ -96,9 +96,19 @@ _(none yet)_
 ```
 
 Rules:
+- **`<base>`** is the branch a feature starts from and merges back into. It's `master` by default, but only if
+  `master` contains the workflow itself: `git ls-tree master -- .claude/commands/implement.md CLAUDE-project.md` must
+  list both files. As of 2026-11-05 it doesn't, because the workflow lives on `DockerTester` until that's merged. Until
+  then, ask the user and record the chosen base in the brief. Every git range in the commands uses `<base>`, never a
+  hard-coded `master`.
 - A phase box is ticked **only** after the user's explicit go-ahead: `- [x] Phase 1 — <title> — user reviewed YYYY-MM-DD`.
 - When the user says "run all phases", record `**Run all phases:** granted YYYY-MM-DD`. From then on `/implement`
   doesn't stop between phases, but it still reports each one.
+- **Commits need the user's go-ahead** (user rule, 2026-11-05). A phase stays uncommitted while the user reviews it.
+  The user's "go" ticks the box **and** is the permission to commit that phase. "Run all phases" grants it for every
+  phase. The first phase commit also includes the brief and its ADR if they're still uncommitted, and the phase
+  summary lists exactly what will be committed. Every other stage's writes (Review log lines, `.http` flows, docs,
+  handoffs) stay uncommitted until the user asks.
 - `/review` and `/pr-review` append one Review log entry per run:
   `- YYYY-MM-DD /review — Claude recommends <APPROVE|APPROVE WITH NITS|REQUEST CHANGES>; user verdict: <… or pending>`
   The user's verdict is filled in when the user gives it, and **only the user's verdict passes the gate**.
@@ -118,10 +128,10 @@ Never claim `FEATURE COMPLETE` before review, verification and docs are done. It
 | Gate | Passed when |
 |---|---|
 | Design → brief | the user explicitly approves the design decision ("I like the direction" ≠ approved) |
-| ADR | written only after approval, only for ARCHITECTURAL depth, then reviewed by the user |
+| ADR | written only after approval, only for ARCHITECTURAL depth or a retroactive record, then reviewed by the user |
 | Brief → implement | `BRIEF READY FOR USER REVIEW` → the user approves → Status `READY TO IMPLEMENT` |
-| Phase → next phase | the user's go-ahead (box ticked) or Run all phases granted |
-| Review → verify | the latest `/review` (or `/pr-review`) entry in the Review log has user verdict `APPROVE` or `APPROVE WITH NITS` (`/verify` lines don't count) |
+| Phase → next phase | the user's go-ahead (box ticked, phase committed) or Run all phases granted |
+| Review → verify | the latest `/review` (or `/pr-review`) entry in the Review log has user verdict `APPROVE` or `APPROVE WITH NITS` (`/verify` lines don't count). Claude recommends `REQUEST CHANGES` while any P0/P1/P2 is open, but the user's verdict decides |
 | Fix loop | `REVIEW CHANGES REQUESTED` or `VERIFICATION FAILED` → `/implement` adds a user-confirmed "Fixes" phase → `/review` again |
 | Verify → complete | review gate passed **and** the latest `/verify` entry is `VERIFICATION PASSED` |
 
@@ -139,7 +149,7 @@ prerequisites.
 
 | Case | Flow |
 |---|---|
-| **Bounded bug fix** (e.g. a `CLAUDE-project.md` §6 defect) | `/design` (root cause: what failed, why, blast radius, why tests missed it, prevention) → brief → implement with a **regression test that fails first** → review → verify if runtime matters → complete (move the defect to §6 "Fixed") |
+| **Bounded bug fix** (e.g. a `CLAUDE-project.md` §6 defect) | `/design` (root cause: what failed, why, blast radius, why tests missed it, prevention) → brief → implement with a **regression test that fails first** → review → verify (also flips the defect's request in `http/known-defects.http` to the correct expectation) → complete (moves the defect to §6 "Fixed") |
 | **Retroactive decision** | `/design record the decision behind X` → `ALREADY IMPLEMENTED` → approval → ADR `Accepted (retroactive)`. No brief, no code |
 | **Spike** | `/design` classifies SPIKE → exact question → approved investigation → findings. No production code; a real decision goes back to `/design` |
 | **Prerequisite missing** | Name it, design and build it first, then return. Never hide foundations inside a feature |
@@ -148,10 +158,11 @@ prerequisites.
 ## 9. Fresh-session read order
 
 `CLAUDE.md` → the command for the next stage → handoff (if any) → ADR/design → brief (Status, Phases, Review log)
-→ `git status` / `git log master..HEAD` → only the relevant rules, skills and code.
+→ `git status` / `git log <base>..HEAD` → only the relevant rules, skills and code.
 
-Good session boundaries: after `/design`, after `/brief`, between `/implement` phases on large features, before
-`/review`, and before `/verify`.
+Good session boundaries: after `/design` (only when an ADR was written; a BOUNDED design lives only in the chat, so
+run `/brief` in the same session), after `/brief`, between `/implement` phases on large features, before `/review`,
+and before `/verify`.
 
 ## 10. Specialists: only when triggered
 

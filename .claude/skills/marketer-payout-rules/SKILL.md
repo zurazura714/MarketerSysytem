@@ -51,8 +51,12 @@ C sells (ProductTotalPrice = P):
 3. **One atomic commit** for the whole run (`_context.CommitAsync()` once, at the end).
 4. **Upline order:** iterate from the **end** of the parsed linker. An off-by-one here pays the wrong people.
 5. **A missing seller row** still pays the direct seller; only the upline walk is skipped.
-6. **Money:** `decimal` throughout, persisted as `decimal(18,2)`. SQL Server rounds on write. A change that
-   needs a specific rounding rule (banker's rounding, floor) must state it in the design.
+6. **Money and rounding (verified 2026-11-05):** `decimal` throughout. The domain computes amounts **unrounded**
+   (`0.05m × 12.55 = 0.6275`). SQL Server rounds them to `decimal(18,2)` **half away from zero** on insert
+   (0.6275 → 0.63, 0.125 → 0.13). So the POST response shows `0.6275` while every GET shows `0.63` (§6 #12), and
+   InMemory tests see unrounded values. .NET's default `Math.Round` is **banker's** (0.125 → 0.12), so adding explicit
+   rounding without `MidpointRounding.AwayFromZero` would silently change payouts. A rounding change is a design
+   decision: per-row vs per-total, mode, and where it happens.
 7. **Rows are per sale per beneficiary.** There is no aggregation per distributor per period. Changing that is a
    contract change.
 8. **No concurrency protection today** (`CLAUDE-project.md` §6 #2). Two overlapping runs double-pay. Any change to
@@ -80,13 +84,16 @@ C sells (ProductTotalPrice = P):
 - [ ] sellers are batch-loaded (one query), not per sale
 - [ ] the price snapshot is unchanged or deliberately changed; payouts never read `Product.Price`
 - [ ] exact decimal assertions in tests (e.g. price 20.00 → 2.00 / 1.00 / 0.20)
+- [ ] rounding unchanged, or changed deliberately per the design (mode stated; the response matches the stored values if #12 is in scope)
 - [ ] the API contract (`POST /api/BonusPayment?FromDate=&Todate=` returns 200 with the created payments) is unchanged
       unless the design says otherwise
 
 ## 5. Verification hints (with `marketer-http-verification`)
 
-Build a 3-level chain via `POST /api/Distributor` (recruiterIDs chained), post a sale by the deepest distributor,
-run the payout for a window that contains it, and assert:
-- 3 payment rows with the exact amounts
-- `UsedForPayment = 1` for that sale (`sqlcmd`)
+`http/payouts-flow.http` already does this end to end (4-level chain, exact amounts, the level-2 ancestor gets
+nothing, rerun = `[]`, an out-of-window sale stays unpaid). Reuse it, or copy its pattern into the feature's flow, and assert:
+- the payment rows with the exact amounts, **read back via GET or `sqlcmd`** (stored values), not only from the POST
+  response, which is unrounded (§6 #12)
+- `UsedForPayment = 1` for the paid sales and `0` for the out-of-window one (`sqlcmd`)
 - a second run of the same window returns `[]`
+- for rounding work, a price with sub-cent results (`known-defects.http` requests 11–14 use 12.55)

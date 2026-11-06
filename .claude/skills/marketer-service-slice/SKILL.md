@@ -42,7 +42,7 @@ Only touch the layers the brief needs. Most changes touch 6, 7 and 8.
 5. Repository (usually nothing beyond a new one-liner for a new entity).
 6. Service implementation, until the test passes.
 7. Web: Mapster profile (if a mapping needs customizing), controller action, DI registration.
-8. `dotnet build` (0 warnings) and the full `dotnet test MarketerSystem.Tests/MarketerSystem.Tests.csproj`.
+8. `dotnet build` (0 errors, no new warnings; §6 #13 is the known baseline) and the full `dotnet test MarketerSystem.Tests/MarketerSystem.Tests.csproj`.
 
 ## 3. Checklists
 

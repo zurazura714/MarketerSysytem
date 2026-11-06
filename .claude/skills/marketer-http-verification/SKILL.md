@@ -31,8 +31,10 @@ dotnet run --project MarketerSysytem.Web      # run in the background; Developme
 - **Auth is not enforced** (no `[Authorize]` anywhere). Don't add tokens. If a feature adds auth, the design must say
   how verification authenticates.
 - Seed data exists in LocalDB (products 1–4, distributors 1–2). Earlier runs leave rows behind, so **create
-  the data each flow needs through the API** and capture the IDs from responses instead of assuming IDs.
-- Stop the API process when done.
+  the data each flow needs through the API** and capture the IDs from responses instead of assuming IDs. Use a
+  `@runTag` variable (as `lastName`) so name filters only see this run's rows.
+- Stop the API process when done. On Windows: `taskkill /F /IM MarketerSysytem.Web.exe`. A running API locks the build
+  output, so stop it before `dotnet build`/`dotnet test`.
 
 ## 3. One durable flow file per feature
 
@@ -85,7 +87,18 @@ sqlcmd -S "(localdb)\mssqllocaldb" -d MarketerDB -Q "SELECT ID, UsedForPayment F
 sqlcmd -S "(localdb)\mssqllocaldb" -d MarketerDB -Q "SELECT DistributorID, BonusPay FROM BonusPayments WHERE FromDate = '<from>'"
 ```
 
-If `sqlcmd` isn't installed, read the state back through GET endpoints and say so in the report.
+`sqlcmd` is installed on the user's machine (ODBC 17 tools). If it's ever missing, read the state back through GET
+endpoints and say so in the report.
+
+Money: the `POST /api/BonusPayment` response is unrounded (`0.6275`), but stored values are rounded (`0.63`, §6 #12).
+Assert amounts on the **stored** values (GET or `sqlcmd`).
+
+## 5b. Baseline files and known defects
+
+`http/` already holds baseline flows for every endpoint (see `http/README.md`). Reuse their requests instead of
+rewriting them. When the feature **fixes a `CLAUDE-project.md` §6 defect**, also update that defect's request in
+`http/known-defects.http`: replace `CURRENT: …` with the corrected `expect …`, or move it into the feature's flow and
+leave a one-line pointer.
 
 ## 6. Classify every failure before acting
 

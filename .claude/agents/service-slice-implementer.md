@@ -19,8 +19,9 @@ one slice inside it). You are not a designer, architect or general refactoring a
 2. The approved brief: the phase you were given, plus the Status/Design header
 3. The ADR/design the brief references
 4. The rules for the layers you'll touch: `.claude/rules/{domain,services,persistence,migrations,api,testing}.md`
-5. Skill `marketer-service-slice`. Also `marketer-payout-rules` if payouts or the chain are touched, and
-   `marketer-migration-safety` if the schema or seeds change
+5. `.claude/skills/marketer-service-slice/SKILL.md`. Also `.claude/skills/marketer-payout-rules/SKILL.md` if payouts or
+   the chain are touched, and `.claude/skills/marketer-migration-safety/SKILL.md` if the schema or seeds change.
+   (You have no Skill tool, so **Read** these files directly.)
 6. The closest existing slice (e.g. `SellService.CreateSellAsync` + `SellController.SellProductAsync`)
 
 Don't scan the whole repository. Don't start if the phase has unresolved design questions.
@@ -34,8 +35,8 @@ shape, the tests, and what's out of scope. Keep a short checklist.
 
 1. Write the failing service test (`MarketerSystem.Tests/Services/…`, InMemory + real repos). Run it and confirm it
    fails for the right reason.
-2. Make the layer changes in `marketer-service-slice` §2 order.
-3. `dotnet build` → 0 warnings, 0 errors.
+2. Make the layer changes in the order given in `marketer-service-slice` §2.
+3. `dotnet build` → 0 errors and no **new** warnings (baseline: the NuGet advisories of `CLAUDE-project.md` §6 #13 until it's fixed).
 4. `dotnet test MarketerSystem.Tests/MarketerSystem.Tests.csproj` → all green.
 
 House style: file-scoped namespaces, primary constructors, Mapster (never AutoMapper), Shouldly (never
@@ -51,7 +52,7 @@ FluentAssertions), and both `MarketerSysytem`/`MarketerSystem` spellings exactly
 
 # 5. Don't
 
-Commit, push or merge (the parent `/implement` commits). Touch files outside the phase. Weaken or delete tests.
+Commit, push or merge (the parent `/implement` commits, and only after the user's go-ahead). Touch files outside the phase. Weaken or delete tests.
 Invoke plugin skills (superpowers, pr-review-toolkit, code-review). Touch Docker files or `docs/Mine/`.
 
 # 6. Return format

@@ -2,7 +2,7 @@
 name: marketer-pr-review
 description: |
   MarketerSystem whole-branch, pre-merge review guidance for /pr-review: reconstructs the intended
-  feature independently, reviews the complete master...HEAD diff for completeness, unrelated scope,
+  feature independently, reviews the complete <base>...HEAD diff for completeness, unrelated scope,
   migration/data risk, contract compatibility, security, test quality, and reviewability, and escalates
   to a specialist only when triggered. Complements /pr-review; does not define product behavior.
   The user gives the binding verdict.
@@ -11,7 +11,7 @@ description: |
 # MarketerSystem pre-merge (PR) review
 
 `/review` asks: *did we implement the brief correctly?* `/pr-review` asks: **is this whole branch safe,
-complete, understandable and ready to merge into `master`?**
+complete, understandable and ready to merge into its base (normally `master`)?**
 
 ## 1. Independent reconstruction
 
@@ -20,12 +20,14 @@ Don't inherit the author's assumptions, even though the author is Claude.
 1. Read the ADR/design and the brief, including its Status, Phases and Review log.
 2. Write down, *before reading the diff*, what you expect to see changed, layer by layer
    (`marketer-service-slice` §1).
-3. Then read `git diff master...HEAD --stat` and the full diff. Compare.
+3. Then read `git diff <base>...HEAD --stat` and the full diff. Compare.
 
 ## 2. Branch-level questions
 
 - **Completeness:** is every brief step and phase present? Are tests present for every behavior? Is the `.http` flow
-  present if `/verify` ran? Do docs need updating (`/complete`)?
+  present if `/verify` ran? Do docs need updating (`/complete`)? Check `git status` too: commits need the user's
+  go-ahead, so verified flows, docs or Review log lines may still be **uncommitted** and therefore not part of the
+  branch. List them.
 - **Unrelated scope:** are there changes not in the brief (drive-by refactors, formatting churn, Docker/learning
   files, `docs/Mine/`)? Each one is a finding.
 - **Data and migrations:** see `marketer-migration-safety` §4. Are there cascades touching Sells or BonusPayments?
@@ -41,7 +43,7 @@ Don't inherit the author's assumptions, even though the author is Claude.
 
 ## 3. Evidence
 
-Run `dotnet build` (expect 0 warnings) and `dotnet test MarketerSystem.Tests/MarketerSystem.Tests.csproj`, and
+Run `dotnet build` (expect 0 errors and no warnings beyond the §6 #13 baseline) and `dotnet test MarketerSystem.Tests/MarketerSystem.Tests.csproj`, and
 record the counts. Green tests are evidence, not approval.
 
 ## 4. Output
@@ -49,7 +51,7 @@ record the counts. Green tests are evidence, not approval.
 Findings in the P0/P1/P2/NIT format (see `/review`), then:
 
 ```markdown
-## PR Review — <branch>  (master...HEAD, <n> commits)
+## PR Review — <branch>  (<base>...HEAD, <n> commits)
 **Claude recommends:** APPROVE | APPROVE WITH NITS | REQUEST CHANGES
 **Merge advice:** merge / merge after nits / do not merge — <one line>
 **Your verdict:** (please reply with APPROVE / APPROVE WITH NITS / REQUEST CHANGES)

@@ -16,7 +16,9 @@ paths:
   approved design says so.
 - `Distributor` is the root aggregate: Passport is 1:1; Address, ContactInfo, Picture and BonusPayment are 1:N. It
   is self-referencing via `RecomendatorID`.
-- Navigation properties are `virtual`. Collections default to `[]` when `[Required]`, otherwise they're nullable.
+- Navigation properties are mostly `virtual` (`Distributor.Passport` isn't), but **lazy-loading proxies are not enabled**.
+  Related data loads only through `Include` in a service query, so never rely on touching a navigation to load it.
+  Collections default to `[]` when `[Required]`, otherwise they're nullable.
 - New money properties are `decimal`, and their precision is configured in `MarketerDBContext` (see
   persistence/migration rules), not here.
 - Dates are `DateTimeOffset` for events and periods (`SoldDate`, `FromDate`, `ToDate`). `Distributor.BirthDate` is a
@@ -39,5 +41,12 @@ A new pure business rule (a rate, a limit, a format) belongs in a policy class w
 ## Resource parameters
 
 Query/filter inputs bound from `[FromQuery]` live in `ResourceParameters/`. Every property is optional (nullable)
-unless the endpoint genuinely requires it. Note the existing `PaymentParameters.Todate` casing is part of the
-public query contract: renaming it is an API change.
+unless the endpoint genuinely requires it. Non-nullable value types (like `PaymentParameters.FromDate`/`Todate` today)
+silently bind to `default` (`0001-01-01`) when missing (`CLAUDE-project.md` §6 #8). Query binding is case-insensitive, so
+renaming `Todate` → `ToDate` wouldn't break callers. It only changes the OpenAPI parameter name, so mention it in the brief.
+
+## Enums
+
+Enums live in `MarketerSystem.Common/Enums`, start at 1, and are stored **and** serialized as integers (no
+`JsonStringEnumConverter`). Renaming a member is code-only (no migration, no JSON change). **Renumbering or reordering
+values is a data change**, because existing rows store the numbers.

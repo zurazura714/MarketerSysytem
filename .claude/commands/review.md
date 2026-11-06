@@ -1,11 +1,12 @@
 ---
 description: Read-only MarketerSystem implementation review of the feature branch against the approved brief/ADR and project rules. Produces findings, Claude's RECOMMENDED verdict, and a review packet for the user — whose verdict is binding. Writes only the brief's Review log line.
+argument-hint: '[feature slug | brief path | git range] (default <base>...HEAD from the brief)'
 ---
 
 You are performing a **MarketerSystem implementation review**. Claude implemented the feature; **the user is the
 reviewer of record**. Your job is to find problems and to make the user's review fast and well aimed.
 
-Input (feature slug, brief path, or range; default `master...HEAD`):
+Input (feature slug, brief path, or range; default `<base>...HEAD`, where `<base>` is the brief's base, normally `master`):
 
 $ARGUMENTS
 
@@ -32,9 +33,10 @@ expect to see changed, layer by layer, **before** reading the diff.
 
 # 2. Inspect
 
-`git log --oneline master..HEAD`, `git diff master...HEAD --stat`, then the full diff plus enough surrounding code to
-judge it. Check that every phase in the brief is ticked. Unticked phases → stop with
-`IMPLEMENTATION NOT READY FOR REVIEW`.
+`git log --oneline <base>..HEAD`, `git diff <base>...HEAD --stat`, then the full diff plus enough surrounding code to
+judge it. Check that every phase in the brief is ticked (and therefore committed). Unticked phases → stop with
+`IMPLEMENTATION NOT READY FOR REVIEW`. Also run `git status`: uncommitted **code** changes aren't part of what you're
+reviewing, so list them and ask. Uncommitted workflow files (Review log edits, `.http` flows) are expected.
 
 # 3. Review
 
@@ -66,7 +68,7 @@ Severity: **P0** blocker (destructive, money-incorrect, core flow broken) · **P
 # 5. Review packet for the user
 
 ```markdown
-## Review — <feature>  (master...HEAD, <n> commits)
+## Review — <feature>  (<base>...HEAD, <n> commits)
 
 ### What changed and why (change map)
 | Layer | Files | Purpose (brief step) |
@@ -104,5 +106,7 @@ The user's findings count as findings. The gate passes **only** on the user's ve
 
 # Loop
 
-`REQUEST CHANGES` → fixes (via `/implement` on the affected phase, or a small follow-up phase added to the brief by
-the user) → `/review` again. Next step when approved: `/pr-review` before merging, and `/verify`.
+`REQUEST CHANGES` → `/implement <brief>` (it proposes one "Fixes" phase; the user confirms it, reviews it and says
+"go") → `/review` again. Next step when approved: `/pr-review` before merging, and `/verify`.
+
+The Review log line you write stays **uncommitted**. It gets committed with the next phase commit or when the user asks.

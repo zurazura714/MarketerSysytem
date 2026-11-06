@@ -1,6 +1,8 @@
-@MarketerSysytem.Web_HostAddress = http://localhost:5080
+@MarketerSysytem.Web_HostAddress = http://localhost:5023
 
-GET {{MarketerSysytem.Web_HostAddress}}/weatherforecast/
-Accept: application/json
+# The full request suites live in the repository's /http folder (see http/README.md).
+
+### Health → expect 200, "Healthy"
+GET {{MarketerSysytem.Web_HostAddress}}/healthz
 
 ###

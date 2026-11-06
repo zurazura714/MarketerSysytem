@@ -62,5 +62,8 @@ non-nullable on populated tables, an irreversible `Down` that isn't called out, 
 ## 5. Known schema debts (don't fix incidentally)
 
 The three `Sell` price columns (Known Issue #4), `GenerationLinker` `MaxLength(50)` (#5), the dead
-`Distributor.PassportID` column, the `DocumentType.Pasport` enum typo (stored as int, so a rename is code-only, but
-it's a contract change), and the all-cascade FKs (§6 #1). Each needs its own design.
+`Distributor.PassportID` column, and the all-cascade FKs (§6 #1). Each needs its own design.
+
+Not a schema debt: the `DocumentType.Pasport` enum typo. Enums are stored and serialized as integers, so renaming a
+member needs no migration and changes no JSON. **Renumbering** enum values, however, *is* a data migration (it
+needs a backfill of the stored ints).

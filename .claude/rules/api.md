@@ -15,8 +15,9 @@ and must not be "fixed").
   and the `IXService`.
 - **Thin:** map the DTO to the entity, call **one** intention-revealing service method, map the result to a DTO and
   return it. No business rules, no repository access, no `IQueryable`, no `SaveChanges`.
-- Return types are `ActionResult<TDto>` / `ActionResult<IEnumerable<TDto>>`, typed so that OpenAPI/Scalar show the right
-  schema.
+- New or changed actions return `ActionResult<TDto>` / `ActionResult<IEnumerable<TDto>>`, typed so that OpenAPI/Scalar
+  show the right schema. Several existing actions still return untyped `IActionResult` (e.g. `GetDistributorAsync`,
+  `CreateDistributorAsync`, `GetProductAsync`). Convert them only when the brief includes it.
 - Missing aggregate → `NotFound()`. Validation and business failures are **thrown by the service** and rendered as
   ProblemDetails by `Infrastructure/GlobalExceptionHandler.cs`. Don't build ad-hoc `{ error }` objects.
 - Creation → `CreatedAtRoute("<RouteName>", new { id }, dto)`, which needs a named GET route.
@@ -28,6 +29,10 @@ and must not be "fixed").
 
 - `XDTO` is the read/response shape and `XCreateDTO` the write/request shape (also used for PUT).
 - Data annotations on create DTOs (`[Required]`, `[MaxLength]`) drive automatic 400s via `[ApiController]`.
+  `ProductCreateDTO` and `SellCreateDTO` currently have **none** (`CLAUDE-project.md` §6 #10, #3). Don't assume
+  validation exists; check the DTO.
+- JSON uses the default System.Text.Json camelCase, with **enums as integers**. Adding `JsonStringEnumConverter` would
+  change every response, so it's a contract decision.
 - **Changing a DTO changes the public contract.** Renames, removed fields, a type change or a nullability change need
   explicit design approval and a note for `/complete`.
 - Watch for non-nullable value types on create DTOs. An omitted JSON field becomes `default` and overwrites entity

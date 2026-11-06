@@ -12,7 +12,8 @@ and below an explicit decision the user has just made.
 - BOUNDED changes don't need an ADR. The approved design summary lives in the brief.
 
 An ADR is written **only after** the user approves the design ("approval of the idea is not approval of an
-unwritten ADR"), and the user then reviews the written ADR.
+unwritten ADR"), and the user then reviews the written ADR. Like every workflow file, it stays **uncommitted** until
+the user says to commit it, or until it's included in the feature's first phase commit on the user's "go".
 
 ## Naming and status
 

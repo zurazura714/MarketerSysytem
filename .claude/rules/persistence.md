@@ -11,8 +11,11 @@ EF Core 10 on SQL Server: LocalDB `(localdb)\mssqllocaldb`, database `MarketerDB
 ## DbContext = Unit of Work
 
 - `MarketerDBContext` implements `IUnitOfWork` (`CommitAsync` = `SaveChangesAsync`, `RollbackAsync` =
-  `ChangeTracker.Clear()`). It is registered once as `MarketerDBContext` and once as `IUnitOfWork`, as the same
-  scoped instance.
+  `ChangeTracker.Clear()`). It is registered via `AddDbContext<MarketerDBContext>()` **and**
+  `AddScoped<IUnitOfWork, MarketerDBContext>()`. These are **two different instances** per scope (`CLAUDE-project.md`
+  §6 #11). App code must use `IUnitOfWork` (repositories get it, and `RepositoryBase` casts it). Never inject
+  `MarketerDBContext` directly into a repository or service, or its changes won't be part of `CommitAsync()`.
+- **Lazy loading is off** (no proxies). The `virtual` navigations load only via `Include` or when already tracked.
 - Model configuration lives in `OnModelCreating`, and the data annotations on the entities stay valid. There are no
   `IEntityTypeConfiguration` classes yet, so follow the current inline style unless a design introduces them.
 - Money columns need explicit `HasPrecision(18, 2)`. A new decimal without it is a review finding.

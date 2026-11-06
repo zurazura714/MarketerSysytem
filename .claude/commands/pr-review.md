@@ -1,11 +1,12 @@
 ---
-description: Read-only whole-branch, pre-merge review of a MarketerSystem feature branch (master...HEAD) — completeness, unrelated scope, migration/data risk, contract compatibility, security, test quality, reviewability — with Claude's recommended verdict and merge advice. The user's verdict is binding.
+description: Read-only whole-branch, pre-merge review of a MarketerSystem feature branch (<base>...HEAD, base normally master) — completeness, unrelated scope, migration/data risk, contract compatibility, security, test quality, reviewability — with Claude's recommended verdict and merge advice. The user's verdict is binding.
+argument-hint: '[branch | git range | brief path] (default: current branch vs the brief base, normally master)'
 ---
 
 You are performing a **MarketerSystem pre-merge review**. `/review` asked *"did we implement the brief
-correctly?"*. This asks **"is this whole branch safe, complete and ready to merge into `master`?"**
+correctly?"*. This asks **"is this whole branch safe, complete and ready to merge into its base (normally `master`)?"**
 
-Input (branch, range or brief; default the current branch vs `master`):
+Input (branch, range or brief; default: the current branch vs the brief's `<base>`, normally `master`):
 
 $ARGUMENTS
 
@@ -24,7 +25,8 @@ Do not:
 
 # 1. Steps
 
-1. Identify the range: `git merge-base master HEAD` → `master...HEAD`. Report the commit count and files.
+1. Identify the range: `<base>` from the brief's Branch line (default `master`); `git merge-base <base> HEAD` →
+   `<base>...HEAD`. Report the commit count and files.
 2. **Independent reconstruction** (`marketer-pr-review` §1): write the expected change before reading the diff.
 3. Run the branch-level questions in `marketer-pr-review` §2.
 4. Specialists only when triggered: `feature-reviewer` for a large multi-layer branch, `payout-rules-reviewer` for

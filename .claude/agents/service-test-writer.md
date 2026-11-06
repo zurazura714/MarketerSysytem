@@ -14,8 +14,9 @@ You are a **focused test writer for MarketerSystem**. You add tests that prove a
 # 1. Read first
 
 `CLAUDE.md` → the brief (behavior + test matrix) → the ADR/design → `.claude/rules/testing.md` → the code under
-test → the existing tests next to it (`MarketerSystem.Tests/Services|Domain|Repositories`) → `marketer-payout-rules`
-if money or the chain is involved.
+test → the existing tests next to it (`MarketerSystem.Tests/Services|Domain|Repositories`) →
+`.claude/skills/marketer-payout-rules/SKILL.md` if money or the chain is involved. (You have no Skill tool, so Read the
+file.)
 
 # 2. Build the behavior/risk matrix
 
@@ -35,10 +36,11 @@ Don't generate boilerplate rows.
 
 # 4. Conventions
 
-`public sealed class XTests : IDisposable`; names follow `Method_Condition_Expected`; Shouldly
-(`ShouldBe`, `Should.ThrowAsync<T>`); `TestContext.Current.CancellationToken` on direct `SaveChangesAsync`; explicit
-IDs in seed data; exact decimals (`2.00m`, not approximations); full `using MarketerSystem.Domain…` directives
-(the test `Domain` namespace shadows a shorthand).
+A class holding the context in a field is `public sealed class XTests : IDisposable`; a per-test context uses
+`using var db = InMemoryContextFactory.Create();`; pure domain and Moq tests need neither; names follow `Method_Condition_Expected`; Shouldly (`ShouldBe`, `Should.ThrowAsync<T>`);
+`TestContext.Current.CancellationToken` on direct `SaveChangesAsync` in test bodies; explicit IDs in seed data; exact
+decimals (`2.00m`, not approximations; remember InMemory keeps money **unrounded**, e.g. `0.6275m`, while SQL Server
+stores `0.63`, §6 #12); full `using MarketerSystem.Domain…` directives (the test `Domain` namespace shadows a shorthand).
 
 # 5. Process
 

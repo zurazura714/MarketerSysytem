@@ -1,5 +1,6 @@
 ---
 description: Write a concise MarketerSystem handoff so a fresh session (or the user tomorrow) can continue a feature without the old chat — branch, lifecycle stage, artifacts, what's done, evidence, blockers, and exactly one next action.
+argument-hint: '[feature slug] (default: the current branch)'
 ---
 
 You are writing a **MarketerSystem handoff**. Transfer context, don't re-explain the feature. Reference the ADR
@@ -26,9 +27,10 @@ Do not:
 
 # 1. Gather (cheaply)
 
-`git branch --show-current`, `git status --short`, `git log --oneline master..HEAD`, the brief's header (Status,
-Phases, Review log), and the last test result if one is known in this session. Don't re-run long checks unless the
-state is unknown.
+`git branch --show-current`, `git status --short`, `git diff --stat`, `git log --oneline <base>..HEAD`, the brief's
+header (Status, Phases, Review log), and the last test result if one is known in this session. Don't re-run long
+checks unless the state is unknown. Uncommitted work is normal here (commits need the user's go-ahead), so say
+explicitly which files are uncommitted and why (e.g. "Phase 2 awaiting review").
 
 # 2. Write
 
@@ -36,7 +38,7 @@ state is unknown.
 # Handoff — <feature> — YYYY-MM-DD
 
 **Stage:** <status-model value>
-**Branch:** <branch> (base master, <n> commits ahead) · working tree: clean | <files>
+**Branch:** <branch> (base <base>, <n> commits ahead) · uncommitted: none | <files — why (e.g. Phase 2 awaiting review)>
 **Design:** <ADR/spec path or bounded-design note>
 **Brief:** docs/briefs/<feature>-implementation-brief.md
 

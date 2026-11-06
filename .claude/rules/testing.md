@@ -25,8 +25,11 @@ dotnet test MarketerSystem.Tests/MarketerSystem.Tests.csproj --filter "FullyQual
 
 - Layout mirrors the layer: `Services/<X>ServiceTests.cs`, `Domain/<Policy>Tests.cs`,
   `Repositories/<X>RepositoryTests.cs`.
-- Test classes are `public sealed class … : IDisposable` and dispose the context.
-- Name tests `Method_Condition_Expected` (e.g. `CreateSellAsync_UnknownProduct_ThrowsArgumentException`).
+- Two context patterns, both valid: a class that holds the context in a field is `public sealed class … : IDisposable`
+  and disposes it (`SellServiceTests`); a test that creates its own context uses
+  `using var db = InMemoryContextFactory.Create();` (`BonusPaymentRepositoryTests`). Pure domain tests
+  (`GenerationChainTests`) and Moq tests (`ProductServiceTests`) need neither.
+- Name tests `Method_Condition_Expected` (e.g. `CreateSellAsync_MissingProduct_ThrowsArgumentException`).
 - Use Shouldly assertions: `result.ShouldBe(x)`, `await Should.ThrowAsync<T>(() => …)`.
 - Direct `_db.SaveChangesAsync()` calls in a test body pass `TestContext.Current.CancellationToken` (xUnit v3,
   analyzer xUnit1051).
@@ -44,5 +47,6 @@ boundaries (inclusive/exclusive), the payout math with exact decimals, and a reg
 ## Limits of InMemory
 
 It doesn't prove SQL translation, constraints, cascades, collation, precision rounding or migrations. When those
-matter, `/verify` proves them against LocalDB. Never weaken or delete a meaningful test to make new code pass.
+matter, `/verify` proves them against LocalDB. In particular, InMemory keeps money **unrounded** (`0.6275`), while
+SQL Server stores `0.63` (§6 #12): assert the domain's value in unit tests, and check the stored value in `/verify`. Never weaken or delete a meaningful test to make new code pass.
 Keep the test count in `CLAUDE.md` current (`/complete` does this).

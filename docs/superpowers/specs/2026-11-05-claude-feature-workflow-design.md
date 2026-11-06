@@ -1,6 +1,6 @@
 # MarketerSystem × Claude Code — Feature Workflow Design
 
-> Status: **APPROVED 2026-11-05 — implemented 2026-11-05** · Date: 2026-11-05 · Branch: `DockerTester`
+> Status: **APPROVED 2026-11-05 — implemented 2026-11-05; amended 2026-11-05 (see §8)** · Date: 2026-11-05 · Branch: `DockerTester`
 > Source pattern: the Craftsmen setup copied into `docs/Mine/.claude/` and documented in
 > `docs/Mine/craftsmen-claude-workflow-knowledge-transfer.md` (+ `craftsmen-claude-feature-workflow-quick-guide.md`).
 
@@ -218,7 +218,7 @@ artifacts, transferable principles, templates). Its content changes as follows:
 ## 7. Calls made by Claude (not user-decided; flag on review)
 
 - C1: the `marketer-` prefix for skills, and the agent names in §5.2.
-- C2: `/implement` stops after each review phase, with one local commit per phase (§5.3).
+- C2: `/implement` stops after each review phase, with one local commit per phase (§5.3). *(Amended §8: commit only on the user's "go".)*
 - C3: `/review` adds a "review packet", and the user's verdict is binding (§5.3/§5.4).
 - C4: keep `/pr-review` as the pre-merge-to-`master` review, even though the user works alone.
 - C5: `/complete` targets README / `CLAUDE-project.md` / `CLAUDE.md` instead of client guides.
@@ -233,3 +233,17 @@ artifacts, transferable principles, templates). Its content changes as follows:
   user's verdict, which is its only allowed write. `/verify` and `/complete` check their gates against the brief.
 - C11: the existing `docs/superpowers/specs/*` documents count as **accepted design records** (ADR-equivalent).
   `docs/decisions/README.md` lists them, and new decisions go in `docs/decisions/`. Nothing gets migrated.
+
+## 8. Amendments (dated; the decisions above stay as approved unless amended here)
+
+- **2026-11-05: fix loop (from the final whole-branch review).** `/implement` also accepts the statuses
+  `REVIEW CHANGES REQUESTED` / `VERIFICATION FAILED`. It proposes one user-confirmed "Fixes" phase. A go-ahead may be
+  passed as an argument (`/implement <brief> go`). The `/verify` gate reads the latest `/review`/`/pr-review` entry
+  (`/verify` lines don't count). Open P0/P1/P2 make Claude *recommend* REQUEST CHANGES, but the user's verdict is the
+  gate (refines §5.4 "Review → verify").
+- **2026-11-05: `.http` format.** The user runs `.http` files in Visual Studio 2022 17.8, which has no response chaining.
+  Flows use hand-filled `@xxxId` variables, `Copy … → @var` comments and a `@runTag`. Baseline files for every endpoint
+  plus `http/known-defects.http` now exist. `/verify` owns flipping a fixed defect's request there.
+- **2026-11-05: commit-on-go (amends C2 and C8).** User rule: "stop committing without me". A phase is left
+  **uncommitted** for review. The user's "go" ticks it **and** commits it ("run all phases" grants this for every
+  phase). Every other stage leaves its files uncommitted and proposes a commit. The C9 branch-per-feature rule is unchanged.

@@ -1,5 +1,6 @@
 ---
 description: Turn an approved MarketerSystem design/ADR into a self-contained, phased implementation brief — the execution contract Claude implements and the user reviews against, plus the gate ledger (Status, phase checklist, Review log). No production code.
+argument-hint: '<ADR path | spec path | feature with an approved bounded design>'
 ---
 
 You are creating a **MarketerSystem implementation brief**. This command plans; it doesn't implement. The brief
@@ -47,7 +48,7 @@ Use this structure:
 # <Feature> — Implementation Brief
 
 **Status:** BRIEF PENDING APPROVAL — YYYY-MM-DD
-**Branch:** feature/<slug> (base: master)          ← or fix/<slug>
+**Branch:** feature/<slug> (base: <base>)          ← or fix/<slug>; <base> = master, if master has the workflow files (see marketer-feature-workflow §4)
 **Design:** <ADR path | spec path | "bounded design approved YYYY-MM-DD (Q1 = A, …)">
 
 ### Phases
@@ -99,7 +100,8 @@ need a **regression test that fails before the fix**.
 `Up`/`Down` expectations, seed determinism, and the LocalDB check (see `marketer-migration-safety`).
 
 **§11 HTTP scenarios.** Numbered scenarios for `http/<feature>-flow.http`, each with an expected status, key body facts,
-and any DB check (`sqlcmd`). Include reruns and boundaries where relevant.
+and any DB check (`sqlcmd`). Include reruns and boundaries where relevant. Reuse requests from the baseline files in
+`http/`. If the feature fixes a §6 defect, name its request in `http/known-defects.http` and its corrected expectation.
 
 **§12 Docs impact.** Which `README.md`, `CLAUDE-project.md` (§2 rules, §3 API catalog, §6 defect → Fixed) and
 `CLAUDE.md` facts (test count, behavior notes) change.
@@ -107,7 +109,7 @@ and any DB check (`sqlcmd`). Include reruns and boundaries where relevant.
 **§14 Deviation rules.** Copy the minor-vs-material definitions from `marketer-feature-workflow` §7, adding
 feature-specific examples.
 
-**§15 Definition of Done.** Checklist: all phases user-reviewed; build 0 warnings; all tests green (state the expected
+**§15 Definition of Done.** Checklist: all phases user-reviewed; build 0 errors and no new warnings; all tests green (state the expected
 count); user APPROVE in the Review log; `VERIFICATION PASSED`; docs synced by `/complete`.
 
 # 4. Self-review before presenting
@@ -122,5 +124,6 @@ count); user APPROVE in the Review log; `VERIFICATION PASSED`; docs synced by `/
 # Verdict
 
 `BRIEF READY FOR USER REVIEW`, with the brief path. When the user approves, update the Status line to
-`READY TO IMPLEMENT — YYYY-MM-DD` (the only edit allowed after writing). Next step: `/implement <brief path>`, ideally
-in a fresh session.
+`READY TO IMPLEMENT — YYYY-MM-DD` (the only edit allowed after writing). The brief stays **uncommitted**: it's committed
+together with Phase 1 when the user says "go" (or earlier, if the user asks). Next step: `/implement <brief path>`,
+ideally in a fresh session.

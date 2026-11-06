@@ -9,9 +9,15 @@
 #   Seller's linker = "Top,Mid".  Junior's linker = "Top,Mid,Seller".
 @baseUrl = http://localhost:5023
 
-# Payout window (change the month for a completely clean run; already-paid sales are skipped anyway):
+# Change the run tag on every full re-run (Payout1, Payout2, …). It becomes the distributors' lastName, so the
+# filter requests (10–12) only see this run's payments.
+@runTag = Payout1
+
+# Payout windows (sales already paid in a window are skipped, so reruns are safe):
 @from = 2031-03-01T00:00:00%2B00:00
 @to = 2031-03-31T23:59:59%2B00:00
+@aprilFrom = 2031-04-01T00:00:00%2B00:00
+@aprilTo = 2031-04-30T23:59:59%2B00:00
 
 # Copy "distributorID" from requests 1–4:
 @topId = 0
@@ -19,29 +25,29 @@
 @sellerId = 0
 @juniorId = 0
 
-### 1. Top (root) → expect 201. Copy → @topId
+### 1. Top (root) → expect 201, generationLinker null. Copy distributorID → @topId
 POST {{baseUrl}}/api/Distributor
 Content-Type: application/json
 
-{ "firstName": "Top", "lastName": "Payout", "birthDate": "1980-01-01", "gender": 1, "contactInfos": [], "addresses": [] }
+{ "firstName": "Top", "lastName": "{{runTag}}", "birthDate": "1980-01-01", "gender": 1, "contactInfos": [], "addresses": [] }
 
-### 2. Mid, recruited by Top → expect 201. Copy → @midId
+### 2. Mid, recruited by Top → expect 201, generationLinker "<topId>". Copy → @midId
 POST {{baseUrl}}/api/Distributor
 Content-Type: application/json
 
-{ "firstName": "Mid", "lastName": "Payout", "birthDate": "1985-01-01", "gender": 2, "recomendatorID": {{topId}}, "contactInfos": [], "addresses": [] }
+{ "firstName": "Mid", "lastName": "{{runTag}}", "birthDate": "1985-01-01", "gender": 2, "recomendatorID": {{topId}}, "contactInfos": [], "addresses": [] }
 
 ### 3. Seller, recruited by Mid → expect 201, generationLinker "<topId>,<midId>". Copy → @sellerId
 POST {{baseUrl}}/api/Distributor
 Content-Type: application/json
 
-{ "firstName": "Seller", "lastName": "Payout", "birthDate": "1990-01-01", "gender": 1, "recomendatorID": {{midId}}, "contactInfos": [], "addresses": [] }
+{ "firstName": "Seller", "lastName": "{{runTag}}", "birthDate": "1990-01-01", "gender": 1, "recomendatorID": {{midId}}, "contactInfos": [], "addresses": [] }
 
 ### 4. Junior, recruited by Seller → expect 201, generationLinker "<topId>,<midId>,<sellerId>". Copy → @juniorId
 POST {{baseUrl}}/api/Distributor
 Content-Type: application/json
 
-{ "firstName": "Junior", "lastName": "Payout", "birthDate": "1995-01-01", "gender": 2, "recomendatorID": {{sellerId}}, "contactInfos": [], "addresses": [] }
+{ "firstName": "Junior", "lastName": "{{runTag}}", "birthDate": "1995-01-01", "gender": 2, "recomendatorID": {{sellerId}}, "contactInfos": [], "addresses": [] }
 
 ### 5. Seller sells a Book (20.00) inside the window → expect 201, productTotalPrice 20.00
 POST {{baseUrl}}/api/Sell
@@ -61,25 +67,27 @@ Content-Type: application/json
 
 { "distributorID": {{sellerId}}, "productID": 2, "soldDate": "2031-04-02T12:00:00+00:00" }
 
-### 8. Run the payout for the window → expect 200 with exactly these 6 payments (plus any other unpaid sales in this window):
+### 8. Run the payout for March → expect 200 with these 6 payments (plus any other unpaid March-2031 sales in the DB):
 #   Book 20.00 by Seller:  Seller 2.00 · Mid 1.00 · Top 0.20
 #   Pen  10.00 by Junior:  Junior 1.00 · Seller 0.50 · Mid 0.10   (Top gets NOTHING: level 2)
-# NOTE: amounts in this response may print with 4 decimals (e.g. 2.0000); stored as decimal(18,2).
-# DB: SELECT ID, DistributorID, SoldDate, UsedForPayment FROM Sells WHERE DistributorID IN ({{sellerId}}, {{juniorId}})
-#     → the two March sales are 1, the April sale is 0
+# NOTE: this response prints amounts unrounded with 4 decimals (2.0000). The database stores them rounded to
+#       2 decimals; see §6 #12 in CLAUDE-project.md and known-defects.http request 13.
+# DB: SELECT ID, DistributorID, SoldDate, UsedForPayment FROM Sells WHERE DistributorID IN (<sellerId>, <juniorId>)
+#     → the two March sales show UsedForPayment = 1, the April sale 0
 POST {{baseUrl}}/api/BonusPayment?FromDate={{from}}&Todate={{to}}
 
 ### 9. RERUN the same window → expect 200, [] (paid sales are skipped; idempotent for sequential runs)
 POST {{baseUrl}}/api/BonusPayment?FromDate={{from}}&Todate={{to}}
 
-### 10. Filter payments by last name → expect 200, the 6 payments above (2-decimal amounts)
-GET {{baseUrl}}/api/BonusPayment?LastName=Payout
+### 10. Filter by this run's last name → expect 200, exactly the 6 payments from request 8 (2-decimal amounts)
+# Requests 10–12 assume request 13 hasn't run yet (it adds 3 April payments: Seller 0.90 · Mid 0.45 · Top 0.09).
+GET {{baseUrl}}/api/BonusPayment?LastName={{runTag}}
 
-### 11. Filter by amount range 0.50–1.00 → expect 200: Mid 1.00, Junior 1.00, Seller 0.50 (from this flow)
-GET {{baseUrl}}/api/BonusPayment?LastName=Payout&MinPrice=0.50&MaxPrice=1.00
+### 11. Amount range 0.50–1.00 → expect 200, exactly 3: Mid 1.00 · Junior 1.00 · Seller 0.50
+GET {{baseUrl}}/api/BonusPayment?LastName={{runTag}}&MinPrice=0.50&MaxPrice=1.00
 
-### 12. Filter by first name (contains) → expect 200, only Top's 0.20
-GET {{baseUrl}}/api/BonusPayment?Name=Top&LastName=Payout
+### 12. First name contains "Top" → expect 200, exactly 1: Top 0.20
+GET {{baseUrl}}/api/BonusPayment?Name=Top&LastName={{runTag}}
 
-### 13. Pay the April sale with an April window → expect 200: Seller 0.90 · Mid 0.45 · Top 0.09
-POST {{baseUrl}}/api/BonusPayment?FromDate=2031-04-01T00:00:00%2B00:00&Todate=2031-04-30T23:59:59%2B00:00
+### 13. Pay the April sale with an April window → expect 200, exactly 3: Seller 0.90 · Mid 0.45 · Top 0.09
+POST {{baseUrl}}/api/BonusPayment?FromDate={{aprilFrom}}&Todate={{aprilTo}}

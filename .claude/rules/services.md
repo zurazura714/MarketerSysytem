@@ -11,9 +11,10 @@ query and track.
 
 ## Dependencies
 
-- Service references **Abstractions, Domain and Common only**, never Repository or Data. It depends on repository
-  *interfaces* (`IXRepository`) and `IUnitOfWork`. The one EF package it references is
-  `Microsoft.EntityFrameworkCore.Relational`, for `Include`, `AsSplitQuery`, `ToListAsync` and so on.
+- Service references **Abstractions and Common** (and Domain through Abstractions), never Repository or Data. It
+  depends on repository *interfaces* (`IXRepository`) and `IUnitOfWork`. Its EF packages are
+  `Microsoft.EntityFrameworkCore` (`Include`, `ToListAsync`, `ToDictionaryAsync`, …) and
+  `Microsoft.EntityFrameworkCore.Relational` (`AsSplitQuery`), used only to compose queries on `Set()`.
 - Abstractions holds `IRepositoryBase<T>`, `IUnitOfWork`, `IServiceBase<T>` and the per-entity `IXRepository` /
   `IXService`. Most per-entity interfaces are one-line markers. Add members only when a service exposes real behavior.
 
@@ -58,6 +59,10 @@ internal errors, which surface as 409 (§6 #6), so don't rely on 409 meaning "bu
 
 Rates, limits and formats come from `MarketerSystem.Domain/Policies` (`BonusPercentages`, `GenerationChain`).
 Services orchestrate; they don't hard-code percentages or parse the linker.
+
+Money is computed unrounded today, and SQL Server rounds on insert (half away from zero, `CLAUDE-project.md` §6 #12).
+Don't add `Math.Round` casually: its default is banker's rounding, which would change stored amounts. Any rounding
+change is a payout-rule decision (`marketer-payout-rules`).
 
 ## Registration
 
