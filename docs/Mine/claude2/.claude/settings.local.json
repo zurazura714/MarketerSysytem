@@ -1,0 +1,15 @@
+{
+  "permissions": {
+    "allow": [
+      "WebFetch(domain:docs.omno.com)",
+      "Bash(git fetch *)",
+      "Bash(echo \"fetch exit: $?\")",
+      "Bash(awk '{print \"FETCH_HEAD size:\", $5}')",
+      "Bash(bash docs/decisions/adr-number-scan.sh)",
+      "PowerShell($cs = 'Server=\\(localdb\\)\\\\MSSQLLocalDB;Database=CraftsmenPaymentsMigrate_202612011735;Trusted_Connection=True;TrustServerCertificate=True;'; $env:ConnectionStrings__DefaultConnection = $cs; dotnet ef database update --project src/Craftsmen.Infrastructure --no-build --connection $cs 2>&1 | Select-Object -Last 3; Get-Command sqlcmd -ErrorAction SilentlyContinue | Select-Object -ExpandProperty Source)",
+      "PowerShell(sqllocaldb info MSSQLLocalDB; \"---\"; Get-Process sqlservr -ErrorAction SilentlyContinue | ForEach-Object { $p = Get-CimInstance Win32_Process -Filter \"ProcessId=$\\($_.Id\\)\"; $parent = Get-CimInstance Win32_Process -Filter \"ProcessId=$\\($p.ParentProcessId\\)\" -ErrorAction SilentlyContinue; \"sqlservr PID=$\\($_.Id\\) started=$\\($_.StartTime\\) parent=$\\($p.ParentProcessId\\) $\\($parent.Name\\)\" }; \"---\"; foreach \\($port in 5391,5392,5393\\) { $c = Get-NetTCPConnection -LocalPort $port -ErrorAction SilentlyContinue; \"port ${port}: \" + $\\(if \\($c\\) { \"IN USE by PID \" + \\(\\($c | Select-Object -ExpandProperty OwningProcess -Unique\\) -join ','\\) } else { \"free\" }\\) })",
+      "PowerShell(sqlcmd -S \"\\(localdb\\)\\\\MSSQLLocalDB\" -E -C -Q \"SET NOCOUNT ON; SELECT @@VERSION AS v; SELECT name FROM sys.databases WHERE name LIKE 'Craftsmen%' OR name LIKE 'Craftsman%' ORDER BY name;\" -W; \"exit=$LASTEXITCODE\")",
+      "PowerShell($log = \"C:\\\\Users\\\\ZSAMKH~1\\\\AppData\\\\Local\\\\Temp\\\\claude\\\\21b4efcb3a8a3e2f\\\\17577e1b-6d7f-4a5c-9aac-ae519143f0fa\\\\scratchpad\\\\build.log\"; git rev-parse --short HEAD; git status --short; cmd /c \"dotnet build Craftsmen.slnx --no-incremental -nologo > \"\"$log\"\" 2>&1\"; \"exit=$LASTEXITCODE\"; Get-Content $log | Select-String -Pattern 'Warning\\\\\\(s\\\\\\)|Error\\\\\\(s\\\\\\)|Time Elapsed|error ' | Select-Object -Last 8 | ForEach-Object { $_.Line })"
+    ]
+  }
+}

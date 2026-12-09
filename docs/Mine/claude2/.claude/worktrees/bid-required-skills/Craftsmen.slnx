@@ -1,0 +1,14 @@
+<Solution>
+  <Folder Name="/tests/">
+    <Project Path="tests/Craftsmen.Tests/Craftsmen.Tests.csproj" />
+  </Folder>
+  <Folder Name="/src/">
+    <Project Path="src/Craftsmen.AdminApi/Craftsmen.AdminApi.csproj" />
+    <Project Path="src/Craftsmen.Application/Craftsmen.Application.csproj" />
+    <Project Path="src/Craftsmen.ClientApi/Craftsmen.ClientApi.csproj" />
+    <Project Path="src/Craftsmen.Domain/Craftsmen.Domain.csproj" />
+    <Project Path="src/Craftsmen.Infrastructure/Craftsmen.Infrastructure.csproj" />
+    <Project Path="src/Craftsmen.Web.Common/Craftsmen.Web.Common.csproj" />
+    <Project Path="src/Craftsmen.WorkerApi/Craftsmen.WorkerApi.csproj" />
+  </Folder>
+</Solution>
